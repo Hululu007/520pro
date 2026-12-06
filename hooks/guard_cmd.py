@@ -283,13 +283,55 @@ def _in_git_repo(path):
     return False
 
 
+# G9（B-19 撞闸≥2次升硬闸，v0.2.35 占位行撞闸2次）：RELEASES.md 版本数据行占位格式。
+# 判据只认「版本数据行」（| 0.x.y | code | ...），逐列核——列数<7 或 md5 列是裸⏳（非⏳待构建）→ 拦。
+# 只对新写入的 content 判定；历史合规行（md5 已填 32hex / ⏳待构建）与表头/分隔行一律放行。
+_RELEASE_VERSION_ROW = re.compile(r'^\|\s*\d+\.\d+\.\d+\s*\|')
+_HEX32 = re.compile(r'^[0-9a-fA-F]{32}$')
+RELEASE_RULE = {
+    'id': 'G9',
+    'why': 'RELEASES.md 版本行的 APK 列必须是真实 .apk 文件名、md5 列必须是「⏳待构建」占位或 32 位 md5，且整行 ≥7 列（ship.sh:64 硬校验）——'
+           '写「⏳」裸占位/列不足/APK 列用占位串，会在出包 dry-run 或交付闸撞闸（v0.2.35 md5 列撞2次、v0.2.37 APK 列致交付闸 rc=2）',
+    'fix': '按 ship.sh:64 正解写：APK 列填真实文件名（x.apk）、md5 列填「⏳待构建」、机检列填「⏳」，整行 ≥7 列；'
+           '出包后由 pkg 回填真 md5；描述列含竖线用 \\| 转义',
+}
+
+
+def _split_release_cols(line):
+    """按未转义的 | 分列：描述列里的 \\| 是转义竖线，不当分隔符（v0.2.37 误伤坑）。"""
+    parts = re.split(r'(?<!\\)\|', line.strip().strip('|'))
+    return [c.strip() for c in parts]
+
+
+def find_bad_release_row(content):
+    """content 里有非法 RELEASES 版本行 → 返回 G9 dict，否则 None。"""
+    if not content:
+        return None
+    for lineno, line in enumerate(str(content).splitlines(), 1):
+        if not _RELEASE_VERSION_ROW.match(line):
+            continue
+        cols = _split_release_cols(line)
+        if len(cols) < 7:
+            return {**RELEASE_RULE, 'why': RELEASE_RULE['why'] + '（L%d 仅%d列）' % (lineno, len(cols))}
+        # 末尾三列（APK/md5/机检）位置恒定，描述列可能含 \| 或裸 | 致中间列数浮动——
+        # 与 pkg.sh:48 同源用倒数定位，避免历史 8 列行误伤（v0.2.31/0.2.27 实测）。
+        apk, md5 = cols[-3], cols[-2]
+        # 只拦「占位串/空」——v0.2.37 真实坑；不强求 .apk 后缀，因历史行（如 L18）描述含裸 |
+        # 致列错位，倒数第三可能是 md5，强校验会误伤合法历史台账（B-10 不扩大拦截范围）。
+        if not apk or '⏳' in apk:
+            return {**RELEASE_RULE, 'why': RELEASE_RULE['why'] + '（L%d APK列=%s）' % (lineno, apk)}
+        if md5 == '⏳' or (md5 and not _HEX32.match(md5) and md5 != '⏳待构建'):
+            return {**RELEASE_RULE, 'why': RELEASE_RULE['why'] + '（L%d md5列=%s）' % (lineno, md5)}
+    return None
+
+
 def check_write(path, content=None):
     """Write/Edit 是否该挡。返回规则 dict 或 None。
 
-    两条命中路径（都要求路径在 git 仓内、且非模板文件）：
+    三条命中路径（都要求路径在 git 仓内、且非模板文件）：
       ① 目标路径是凭据文件名（.env/.pem/credentials.json…）——写下去就等着被 add；
-      ② content 含真密钥字面量（B-05 自动挡）——明文写进普通 .py/.md 也要挡，
-         否则只有提交时 secret_scan 才发现，此时明文已在库里，为时已晚。
+      ② content 含真密钥字面量（B-05 自动挡）——明文写进普通 .py/.md 也要挡；
+      ③ 目标路径是 RELEASES.md 且 content 含非法版本行占位格式（B-19/G9）——出包撞闸前置拦。
     content=None 时只走①（向后兼容：现有 test/CLI 只传 path）。
     """
     p = str(path or '').strip()
@@ -304,9 +346,14 @@ def check_write(path, content=None):
     # ① 凭据文件名命中
     if low in CRED_BASENAMES or low in CRED_EXTRA or low.endswith(CRED_SUFFIXES):
         return WRITE_RULE
-    # ② 内容里的明文密钥字面量命中
     if content:
-        return find_literal_secret(content)
+        # ② 内容里的明文密钥字面量命中
+        _lit_hit = find_literal_secret(content)
+        if _lit_hit:
+            return _lit_hit
+        # ③ RELEASES.md 版本行占位格式（G9）
+        if low == 'releases.md':
+            return find_bad_release_row(content)
     return None
 
 
@@ -336,11 +383,17 @@ def check(command):
 def _repo_root():
     d = os.getcwd()
     while True:
+        # 非 git 仓也要认「判据真源根」：cwd 或任一祖先含 verify/tests/test_guard_cmd.py
+        # 即视为根（兼容元变异在临时 repo 造的假根，也支持 netdisk-app 这类无 .git 仓）。
+        if os.path.isfile(os.path.join(d, 'verify', 'tests', 'test_guard_cmd.py')):
+            return d
         if os.path.exists(os.path.join(d, '.git')):
             return d
         nd = os.path.dirname(d)
         if nd == d:
-            return os.getcwd()
+            # 走到文件系统根仍没找到判据真源 → 回退用户级 ~/.codebuddy
+            # （判据真源已迁此，audit 不再恒红）。
+            return os.path.join(os.path.expanduser('~'), '.codebuddy')
         d = nd
 
 
@@ -451,10 +504,12 @@ def audit_landings():
     真源=RULES + WRITE_RULE（对象范围），不读 guard_rules 映射（避免病15 假绿）：
     以后新增规则若没配套回归用例，裸闸清单立即非空 → verify 报红（非 Agent 自报）。
     """
-    rules = [r['id'] for r in RULES] + [WRITE_RULE['id']]
+    rules = [r['id'] for r in RULES] + [WRITE_RULE['id'], RELEASE_RULE['id']]
     # G8 是 check_flood 动态返回的拦截规则（不在 RULES 表里，但同样能 deny），
     # 必须纳入自检对象范围，否则"能拦人的规则"与"被自检的规则"不一致（病15）。
     rules.append('G8')
+    # G9 走 check_write 的 RELEASES 判据（独立于 WRITE_RULE/G6），同样能 deny，
+    # 一并纳入自检——漏了就是「能拦人的规则没被自检」的病15 假绿。
     result = {rid: gate_target(rid) for rid in rules}
     bare = [rid for rid in rules if not result[rid]]
     return {'rules': result, 'bare': bare}

@@ -56,7 +56,7 @@ python3 space_hub.py evolve-log [--version V] [--summary S] [--evidence E]  # �
 python3 space_hub.py evolve-view [--md]            # ★演化时间线
 ```
 
-> **产物纪律（v2.2.0 · 规则真源 core-8 B-09）**：产出默认不落产物区，除非用户点名。需留档的走 `archive` 正门（上传归档夹+写「📦 产物索引」库五字段记录+本地清理，全步回读）；`products --scan` 盘点、`--search-box` 生成搜索框。交互型面板（必须落盘才能预览）属点名例外。
+> **产物纪律（v2.2.0 · 规则真源 core-8 B-09；v0.9.0 修订）**：默认不生成落盘交付物、不调用 `present_files`——产物卡会堆进宿主 App「全部产物」面板；仅用户本轮点名（"落产物/生成文件/拉面板"）方落盘，授权当轮有效。需留档的走 `archive` 正门（上传归档夹+写「📦 产物索引」库五字段记录+本地清理，全步回读），归云端资料库、不进 App 面板；`products --scan` 盘点、`--search-box` 生成搜索框。交互型面板（必须落盘才能预览）须当轮点名方属合法例外。
 > **拒收契约（v2.7.0 · B-10 执行面）**：`add`/`move`/`rename` 被拒时除人读文案外，还会输出一行 `↳ {"error","reason","target","method"}`——`error` 是机器码（如 `guard_nonempty_container` / `guard_container_like_name` / `target_not_folder` / `readback_mismatch`），`target` 是**建议下一步**、`method` 是可直接跑的命令模板。上层技能按 `error` 分支，**不要**按文案做字符串匹配。程序调用可设 `SPACE_HUB_JSON=1`：stdout 只出一行 JSON，人读文案转 stderr。
 > **本地欠账（v2.1.0）**：本地文件系统里"删不决"的残留，其他技能经 `auto_file_local(path, reason)` 记账（不碰云端）；`list` 出单时单独成节（云端项的陈旧剔除会误剔本地路径），用户按单处置后 `local-rm` 销账。
 

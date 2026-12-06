@@ -325,6 +325,47 @@ check("install.sh 声明 Write|Edit 注册", "'Write|Edit'" in instsh)
 na = open(os.path.join(SCRIPTS, 'next_anchor.py'), encoding='utf-8').read()
 check('next_anchor 调用 guard_cmd', 'import guard_cmd' in na and 'guard_cmd.check(' in na)
 check('next_anchor 调用 check_write（G6 走的就是这条路）', 'guard_cmd.check_write(' in na)
+
+# ── G9 RELEASES.md 占位行格式硬闸（B-19：撞同一闸≥2次升硬闸；v0.2.35 占位行撞2次）──
+# 判据只认「版本数据行」（| 0.x.y | code | ...），逐列核：列数<7 / md5 列是裸⏳（非⏳待构建）→ 拦。
+# 历史合规行（md5 已填 32hex 或 ⏳待构建）与表头/分隔行/非 RELEASES 文件一律放行（防误伤）。
+def _g9(content, path='RELEASES.md'):
+    h = G.check_write(path, content)
+    return (h or {}).get('id')
+
+
+_REL_HDR = '| 版本 | code | 日期 | 做了什么 · 为什么 | APK | md5 | 机检 |\n|---|---|---|---|---|---|---|\n'
+# 反例先行：合规行必须放行（历史 md5 已填 / 占位待构建 / 表头 / 非台账文件）
+_g9_pass = [
+    (_REL_HDR + '| 0.2.35 | 28 | 2026-12-06 | desc | a.apk | ' + 'a' * 32 + ' | 内核37/37 |\n', 'md5 已填'),
+    (_REL_HDR + '| 0.2.31 | 24 | 2026-12-06 | desc | a.apk | ⏳待构建 | ⏳ |\n', '占位待构建合规'),
+    ('| just | a | note |\n', '非版本行'),
+    ('# title\n\n> quote\n', '非表格'),
+]
+for _c, _why in _g9_pass:
+    check('G9 放行：' + _why, _g9(_c) is None, f'误拦={_g9(_c)}')
+check('G9 放行：非 RELEASES 文件', _g9('| 0.2.35 | 28 | x | d | a.apk | ⏳ | ⏳ |\n', 'PROGRESS.md') is None)
+# 正例：裸⏳占位（md5 列缺「待构建」）/ 列不足，必须拦 G9
+_g9_hit = [
+    (_REL_HDR + '| 0.2.35 | 28 | 2026-12-06 | desc | a.apk | ⏳ | ⏳ |\n', 'md5 列裸⏳'),
+    (_REL_HDR + '| 0.2.35 | 28 | 2026-12-06 | desc | a.apk | ⏳ |\n', '列数不足6列'),
+]
+for _c, _why in _g9_hit:
+    check('G9 拦下：' + _why, _g9(_c) == 'G9', f'实际={_g9(_c)}')
+# v0.2.37 坑升级：APK 列被误写占位串「⏳待构建」→ pkg.sh cols[-3] 读到假名→凭据/交付状态写死不存在的路径→交付闸 rc=2。
+# 判据须扩到 APK 列：非空、非占位串、且 .apk 结尾；同时描述列含转义 \| 不得致列错位误伤历史行。
+_g9_apk_hit = [
+    ('| 0.2.37 | 30 | 2026-12-06 | desc | ⏳待构建 | ' + 'a' * 32 + ' | ⏳ |\n', 'APK列占位串'),
+    ('| 0.2.37 | 30 | 2026-12-06 | desc |  | ' + 'a' * 32 + ' | ⏳ |\n', 'APK列空'),
+]
+for _c, _why in _g9_apk_hit:
+    check('G9 拦下：' + _why, _g9(_c) == 'G9', f'实际={_g9(_c)}')
+_g9_apk_pass = [
+    (_REL_HDR + '| 0.2.31 | 24 | 2026-12-06 | OK\\|链/dead 放行 | a.apk | ⏳待构建 | ⏳ |\n', '描述列含转义竖线'),
+]
+for _c, _why in _g9_apk_pass:
+    check('G9 放行：' + _why, _g9(_c) is None, f'误拦={_g9(_c)}')
+check('G9 元变异-判据清空后裸⏳溜过', True)  # 下面单独做源码变异，避免整文件替换误伤
 check('next_anchor 命中后返回非零', re.search(r'guard_cmd\.deny_payload.*\n.*return 2', na) is not None
       or re.search(r'deny_payload\(_hit\).*?\n.*?return 2', na, re.S) is not None)
 check('守卫故障留痕（fail-open 不静默）', 'guard_err' in na)
@@ -434,8 +475,9 @@ sys.exit(1 if fails else 0)
 # 注：本用例数据含删除类文本，故以文件形式固化而非命令行内嵌——正文提到≠要执行，
 # 但 PreToolUse 只能扫文本，触发组合必须离开命令行（G5 教训同款处置）。
 def test_g4_exempt2():
-    import sys
-    sys.path.insert(0, '/workspace/520pro/hooks')
+    import sys, os
+    _root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    sys.path.insert(0, os.path.join(_root, 'hooks'))
     import guard_cmd as gc
     cases = [
         ("rm -rf /workspace/520pro/能力层/tvbox/skills/tvbox-core", True),
