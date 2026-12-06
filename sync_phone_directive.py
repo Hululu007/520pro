@@ -36,9 +36,11 @@
 - **按标记行定位而不是行号**：行号会随任何一次编辑漂移，标记不会。
 - **回读不做逐字比对**：写入后服务端会重排结构（段落/列表变成块），逐字比必然假红。
   改为「锚点 + 条数」的语义校验，能真正发现"没落地/落错/缺条"。
-- **回读走 `get-doc-review` 而不是导出下载**：导出链路要先拿预签名地址再下载，
+- **回读走 `doc.read-document` 而不是导出下载**：导出链路要先拿预签名地址再下载，
   在沙箱里会被 `export_node.py` 的 COS 域名/IP 校验挡掉（实测 `下载地址无效`）。
-  `get-doc-review` 直接返回文档内容的块结构，一步到位、无外部下载面。
+  `doc.read-document` 直接返回 `data.markdown` 正文，一步到位、无外部下载面。
+  旧接口 `space.workspace.get-doc-review` 已于 2026-12 下线（实测 `unknown api`），
+  见 `read_doc()`；此处同步更新避免口径过期（M5）。
 - **幂等靠状态文件**：`docs/手机指令云端副本.json` 记 nodeId + sha256；sha 相同就不发请求。
   这也是"回执≠回读"的落点——只有回读通过才写状态，失败不写，下次还会重试。
 """
@@ -230,13 +232,16 @@ def push_doc(skill, space_id, node_block_id, title, markdown):
 
 
 def read_doc(skill, space_id, node_id):
-    """回读文档内容（块结构）。比导出下载短一条链路，也不碰 COS 下载面。"""
-    data = _api(skill, ['space.workspace.get-doc-review', '--space-id', space_id,
-                        '--page-id', node_id, '--output-mode', 'markdown',
-                        '--page-type', 'doc'])
-    c = (data.get('data') or {}).get('content')
+    """回读文档正文。用 doc.read-document（get-doc-review 已下线，2026-12 实测）；
+    仍比导出下载短一条链路、不碰 COS 下载面。doc_form=markdown 时正文在 data.markdown。"""
+    data = _api(skill, ['doc.read-document', '--node_id', node_id])
+    d = data.get('data') or {}
+    c = d.get('markdown')
     if not c:
-        raise RuntimeError('回读内容为空（接口未返回 content）')
+        # 兼容旧接口返回 content 字段（若库 skill 回退到块结构）
+        c = d.get('content')
+    if not c:
+        raise RuntimeError('回读内容为空（接口未返回 markdown/content）')
     return c
 
 

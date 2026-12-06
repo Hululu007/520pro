@@ -214,6 +214,47 @@ def judge_s_discipline(text):
     return False, ''
 
 
+# impl: B-19 X1   ← 声称复用经验但账本无 hit 记录（脚本执行事实缺失）→ Stop 拽回
+def judge_exp(text, rec_path=None):
+    """B-19 经验前置闸：判「声称用了经验」有无脚本执行事实佐证。
+
+    只在**明确声称复用 + 点名经验 id**时核验账本（保守，误伤会关闸）：
+      ① 文本含复用宣称词（复用经验/走了闸/按经验/经验命中）
+      ② 且点名了一个经验 id（形如 E-\\d+ / exp-xxx / 经验E?\\d+）
+      ③ 且该 id 在经验库账本 reuse_count=0（没真走 exp_probe.gate 记账）
+    三者齐 → (True,'B-19')；判据坏/读不到/无 id/无宣称 → 放行（fail-open + 无法判定不折叠）。
+    判的是「声称 vs 机器记账」的确定性形态，不判经验内容真伪（病15）。
+    """
+    claim = re.search(r'复用经验|走了经验闸|按经验|经验命中|已复用经验|走闸复用', text or '')
+    if not claim:
+        return False, ''
+    # 点名经验 id：只认形如 E-001 / exp-003 / 经验E3 的强形态，避免「复用经验」泛指误伤
+    # 不用 \b——中文紧邻时词边界不成立（实测「经验E-001」\b 匹配失败），改用前缀锚定。
+    ids = set(re.findall(r'(?:E-|exp-)(\d+)', text or ''))
+    ids |= set(re.findall(r'经验E?(\d+)', text or ''))
+    if not ids:
+        return False, ''                 # 声称但没点名 id → 无法判定 → 放行
+    import importlib.util as _iu
+    vp = rec_path or os.path.join(os.path.expanduser('~'), '.codebuddy',
+                                  'experience', 'experience_recurrence.json')
+    try:
+        d = json.load(open(vp, encoding='utf-8'))
+        es = d.get('exp_entries') or []
+    except Exception:
+        return False, ''                 # 账本读不到 → fail-open
+    by_id = {}
+    for e in es:
+        eid = str(e.get('id') or '')
+        tail = re.findall(r'(\d+)', eid)
+        if tail:
+            by_id[tail[-1]] = e
+    for n in ids:
+        e = by_id.get(n)
+        if e and (e.get('reuse_count') or 0) > 0:
+            return False, ''             # 有一条真走过闸 → 放行（不误伤）
+    return True, 'B-19'
+
+
 # 单行：注入回模型后不占多行、不被当成排版块（踩过「多行字段被闸截断」的坑）
 MSG = ('⛔ B-13 完成态凭落点：上一条回复宣称「完成 / 通过」，但全文找不到任何落点证据。'
        '落点证据指：改动的文件与行号、跑过的命令与退出码（rc=0）、commit sha，或判据输出原文。'
@@ -240,6 +281,13 @@ MSG_PREMISE = ('⛔ B-06 事实源：上一条声称某事实状态（规则/文
                '请补上引证（如 docs/退役登记.md:42）后重发；'
                '若本条只是过程描述或在讨论规则本身，去掉断言口吻。'
                '这条拦的是「拿记忆当事实」——判的是引证在不在，不是引证指向真不真。')
+
+# B-19 经验闸拽回文案（单行）
+MSG_EXP = ('⛔ B-19 经验前置闸：上一条声称「复用经验/按经验X走了闸」，但经验库账本里该经验 '
+           'reuse_count=0——没有真走 exp_probe.gate() 的机器记账。'
+           '请二选一：①动作前真走闸 python3 verify/exp_probe.py（或 exp_probe.gate(症状)）取 '
+           'reason/target/method 再重发；②把措辞改成「据经验推断/待验证」，不要用「复用/走了闸」。'
+           '这条拦的是「口头声称用了经验却没留执行痕迹」——判的是账本计数，不是经验真伪。')
 
 # S 段施工纪律拽回文案（单行——踩过多行字段被注入截断的坑）
 MSG_DISCIPLINE = ('⛔ 施工纪律：上一条声称做了跨源/全量查证，但正文找不到会话范围取证标记'
@@ -322,7 +370,9 @@ def main():
     deny_p, _ = judge_premise(text) if (not deny and not deny_t and not deny_d) else (False, '')
     deny_s, why_s = judge_s_discipline(text) if (not deny and not deny_t
                                                 and not deny_d and not deny_p) else (False, '')
-    if not (deny or deny_t or deny_d or deny_p or deny_s):
+    deny_e, why_e = judge_exp(text) if (not deny and not deny_t
+                                       and not deny_d and not deny_p and not deny_s) else (False, '')
+    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_e):
         return 0
 
     if deny:
@@ -334,8 +384,10 @@ def main():
         reason, why_log = MSG_DELIVERY, '交付缺溯源计数:B-18'
     elif deny_p:
         reason, why_log = MSG_PREMISE, '状态断言缺文件行号引证:B-06'
-    else:
+    elif deny_s:
         reason, why_log = MSG_DISCIPLINE, '施工纪律缺执行标记:' + why_s
+    else:
+        reason, why_log = MSG_EXP, '经验声称无机器记账:B-19'
     st.setdefault(sid, {})['n'] = n + 1
     st[sid]['last_why'] = why_log
     _write_state(st)

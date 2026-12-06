@@ -154,7 +154,12 @@ ck('UserPromptSubmit rc=0', rc2 == 0, rc2)
 # 不是 520pro 的「推送两笔」，且不打「身份未对齐」。
 if os.path.isdir('/workspace/netdisk-app'):
     ctx3, rc3 = run_hook('UserPromptSubmit', '/workspace')
-    ck('容器根/workspace 注入netdisk-app进度', '真机验证' in ctx3 and 'netdisk-app' in ctx3, ctx3[:300])
+    # 特征词用「进度锚点标记 + netdisk-app」而非写死某轮进度正文里的具体词
+    # （如旧的「真机验证12平台APK」）——进度每轮更新，写死具体词会随正文变化假红。
+    # 本条真正要证的是「注入的是 netdisk-app 的进度锚点」：⏭ 锚点标记 + netdisk-app
+    # 身份即语义充要；是否串到 520pro 由下一条独立断言负责，不放宽。
+    ck('容器根/workspace 注入netdisk-app进度',
+       '⏭' in ctx3 and 'netdisk-app' in ctx3, ctx3[:300])
     ck('容器根/workspace 不再串520pro推送', '推送' not in ctx3.split('下一步')[0][:200], ctx3[:200])
     ck('容器根/workspace 不打身份未对齐', '身份未对齐' not in ctx3, ctx3[:300])
 
