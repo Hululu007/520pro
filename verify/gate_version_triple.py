@@ -3,14 +3,19 @@
 # impl: B-20 S4   ← 闸C 版本三值：VERSION / ENV_ID(version+head) / BOOT_MANIFEST(version) 声明=实际
 """gate_version_triple.py — 闸C（总册 8.4 / P0-0d 拆两档）版本三值对齐判据。
 
-两档（P0-0d 修"闸自废"）：
-  档1（仓内必判，缺一即 CANNOT）：VERSION / ENV_ID.json(version+head) / MANIFEST.json(version)
-       + ENV_ID.head 必须等于 tag `520/v<VERSION>`^{} 的提交（三者互指同一提交）。
+两档（P0-0d 修"闸自废"，R-13 补 release 判据）：
+  档1（仓内必判，缺一即 CANNOT）：VERSION / ENV_ID.json(version+head+release) / MANIFEST.json(version)
+       + ENV_ID.head 必须等于基线 tag `release_tag`^{} 的提交（三者互指同一提交）。
+       + release 判据（R-13）：release=true → HEAD==tag^{} 且 VERSION 不带 -dev；
+         release=false → VERSION 带 -dev 且 tag^{} 是 HEAD 祖先（发版后有未升版提交）。
+         反判据：d17c0f9 状态（VERSION=0.8.91、HEAD 越过 tag^{}、无 -dev）必须 FAIL。
   档2（跨仓单项 UNKNOWN，不整闸短路）：BOOT_MANIFEST.json(version/commit) 在 zhiyuan-app/boot/，
        缺失只记 unknowns 单项，不阻断档1 verdict。
 
 P0-0d 修自废根因：旧版 BOOT 不可读 → 整闸 CANNOT → head/tag 永远没被核；且只核 head
 "可 git 解析"，从不核 head 是否等于 tag^{}，故 ENV_ID.head 写旧值也绿。本版两者皆堵。
+R-13 补"反面"：旧版只证明"标版本的地方互指"，证明不了"代码越过发版点"；本版用 release
+字段把发版点与开发态分开判，堵住 tag 之后空提交仍 PASS 的缺口。
 
 环境变量（隔离测试用）：
   GVT_VERSION / GVT_ENVID / GVT_MANIFEST / GVT_BOOT / GVT_REPO / GVT_TAG
@@ -83,8 +88,10 @@ def check():
         if rc != 0:
             fails.append('ENV_ID.head %s 不可 git 解析' % eh[:12])
 
-    # ★ 自废根因封堵：head 必须等于 tag 520/v<VERSION>^{}，三者互指同一提交
-    tag = os.environ.get('GVT_TAG') or ('520/v%s' % ver)
+    # ★ 自废根因封堵：head 必须等于基线 tag^{}，三者互指同一提交。
+    #   R-13：基线 tag 由 ENV_ID.release_tag 显式给出（dev 版本拼 520/v<VERSION> 会落空，
+    #   故不能再用 VERSION 拼 tag 名）；GVT_TAG 仍可覆盖供隔离测试。
+    tag = os.environ.get('GVT_TAG') or ev.get('release_tag') or ('520/v%s' % ver)
     pins['tag'] = tag
     rc, tag_sha, _ = _git('rev-parse', '%s^{}' % tag)
     if rc != 0 or not tag_sha:
@@ -94,6 +101,32 @@ def check():
         if not eh or eh != tag_sha:
             fails.append('ENV_ID.head(%s) != tag^{}(%s)：三者未互指同一提交'
                          % ((eh or '')[:12], tag_sha[:12]))
+
+    # ── R-13 release 判据：把"发版点"与"发版后的提交"分开判 ──
+    #  release=true  : HEAD 必须正好落在 tag^{}（发版当刻，版本是正式号）
+    #  release=false : VERSION 带 -dev 且 tag^{} 必须是 HEAD 的祖先（基于发版点往后开发）
+    #  两者都不满足 → FAIL。d17c0f9 旧状态（0.8.91 正式号 + HEAD 越过 tag）在 true 分支挂。
+    release = ev.get('release')
+    pins['release'] = release
+    if release is None:
+        fails.append('ENV_ID.release 缺失（R-13：必须显式写 true|false，不能沿用旧默认）')
+    elif release is True:
+        if '-dev' in ver:
+            fails.append('release=true 但 VERSION=%s 带 -dev（正式发版不得用开发号）' % ver)
+        rc_h, head_sha, _ = _git('rev-parse', 'HEAD')
+        pins['HEAD'] = head_sha[:12]
+        if rc_h != 0 or not head_sha or head_sha != tag_sha:
+            fails.append('release=true 但 HEAD(%s) != tag^{}(%s)：tag 之后有未升版提交（R-13 反判据）'
+                         % ((head_sha or '')[:12], (tag_sha or '')[:12]))
+    elif release is False:
+        if '-dev' not in ver:
+            fails.append('release=false 但 VERSION=%s 无 -dev 后缀（开发态必须带 -dev）' % ver)
+        if tag_sha:
+            rc_anc, _, _ = _git('merge-base', '--is-ancestor', tag_sha, 'HEAD')
+            if rc_anc != 0:
+                fails.append('release=false 但 tag^{}(%s) 不是 HEAD 祖先（基线不在开发史上）' % tag_sha[:12])
+    else:
+        fails.append('ENV_ID.release 非布尔值：%r' % release)
 
     # ── 档2：BOOT_MANIFEST 跨仓，缺失只记单项 UNKNOWN，不整闸短路 ──
     bootd = _json(bp)

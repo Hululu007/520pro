@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """pre-push 本地闸的变异回归：证明它真能拦、且不递归。
 
-为什么不用真 verify.sh 测：pre-push 调 secret_scan.py + verify.sh --repo-only，
+为什么不用真 verify.sh 测：pre-push 推闸 v2 后只调 secret_scan.py（全量 verify 移到 push.sh 推前跑一次，治 FLOW-1），
 在临时仓里跑全量判据又慢又依赖安装落点，不可控。这里用**假判据脚本**（rc 由环境变量
 控制）替身，让"注入必红→必须拒、全绿→必须放行、废掉校验→同一输入放行"三态都可复现。
 
@@ -68,8 +68,9 @@ def main():
     code = code_only(HOOK)
     check('T3 防递归：代码正文无 git push 调用（注释里提到不算）',
           'git push' not in code, [l for l in code.splitlines() if 'git push' in l])
-    check('T3b 两个校验调用点都在（secret_scan + verify.sh）',
-          'secret_scan.py' in code and 'verify.sh' in code)
+    check('T3b 密钥快检调用点在（推闸 v2：pre-push 只留 secret_scan，全量 verify 移 push.sh）',
+          'secret_scan.py' in code and 'verify.sh' not in code,
+          'pre-push 里若还有 verify.sh 就是 FLOW-1 自检进重试循环（推闸 v2 已移除）')
 
     base = tempfile.mkdtemp(prefix='prepush-')
     try:
@@ -82,15 +83,14 @@ def main():
         r = run(d, {'FAKE_SECRET_RC': 1, 'FAKE_VERIFY_RC': 0})
         check('T5 密钥扫描失败 → 拒 rc=1', r.returncode == 1 and '密钥/卫生扫描未通过' in r.stdout,
               f'rc={r.returncode} out={r.stdout[-120:]}')
-        # T6 带病必拒（绕过 commit 闸的代码）
+        # T6 推闸 v2：verify 已移出 pre-push，仓库自检红不应再由 pre-push 拒（它只管密钥）
         r = run(d, {'FAKE_SECRET_RC': 0, 'FAKE_VERIFY_RC': 1})
-        check('T6 仓库自检失败 → 拒 rc=1', r.returncode == 1 and '仓库自检未通过' in r.stdout,
-              f'rc={r.returncode} out={r.stdout[-120:]}')
+        check('T6 仓库自检红但密钥干净 → pre-push 放行（全量自检归 push.sh）',
+              r.returncode == 0, f'rc={r.returncode} out={r.stdout[-120:]}')
         # T7 元变异：把两个校验调用短路成 true，则原本必拒的输入放行——证明拒绝来自校验
         src = open(HOOK, encoding='utf-8').read()
         mut = src.replace('python3 "$ROOT/secret_scan.py" --strict', 'true')
-        mut = mut.replace('bash "$ROOT/verify.sh" --repo-only', 'true')
-        check('T7 前置：变异真写进副本（两处调用被替换）',
+        check('T7 前置：变异真写进副本（密钥调用被替换）',
               mut != src and 'python3 "$ROOT/secret_scan.py" --strict' not in mut,
               '替换点没命中')
         mp = os.path.join(d, 'pre-push-mut')

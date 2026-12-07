@@ -3591,7 +3591,7 @@
    "first_seen": "2026-12-07",
    "closed_by": "evolve-log 0.8.90 @ 2026-12-07",
    "waived_until": "",
-   "note": "机器核销：ledger 回执已现"
+   "note": "机器核销：ledger 回执已现 | R-17②：C 项 settings 入包本仓不做——真实落点 /workspace/zhiyuan-app/boot/settings.hooks.json 属 zhiyuan-app 仓，520pro git ls-files|grep settings 零命中；从 P0-0c 交付清单划掉此子项（复核单 RV-520-20261208-001 R-17）。"
   },
   {
    "id": "D-498645a-F02",
@@ -3608,6 +3608,24 @@
    "age_commits": 0,
    "first_seen": "2026-12-07",
    "closed_by": "archive 方法论_首屏版本注入与manifest口径自洽_498645a.md @498645a @ 2026-12-07",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-0a93cdd-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "0a93cdd",
+   "commit_date": "2026-12-08",
+   "parent": "d17c0f9",
+   "target_version": "",
+   "title": "chore(520): 建进度台 PROGRESS.json + 装 v1.3.1 认领工具 + 身份认领前置",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 复用 病15（识别范围≠对象范围）— v1.3.1 安装件协议文档含现场路径，按 git 视角排除而非改协议真源；handoff 旧路径改中性",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-08",
+   "closed_by": "archive 方法论_交付受控词20261208.md @0a93cdd @ 2026-12-08",
    "waived_until": "",
    "note": "机器核销：ledger 回执已现"
   }

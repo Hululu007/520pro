@@ -37,17 +37,25 @@ with tempfile.TemporaryDirectory() as _origin_root:
     with open(os.path.join(_origin_root, 'ENV_ID.json'), 'w', encoding='utf-8') as _f:
         json.dump({'env_id': 'tvbox-eco-origin', 'role': '起点仓·规则策源',
                    'version': '1.0.0', 'repo': 'tvbox-eco'}, _f)
-    for label, root in [
-        ('520pro 源仓', ROOT),
-        ('新生态', '/workspace/新生态'),
-        ('起点仓(临时fixture)', _origin_root),
-    ]:
-        a = na.env_anchor(root)
-        ck(label + ' 读出身份', bool(a) and a.get('env_id', '').endswith(('main', 'dev', 'origin')),
-           a)
-        if a:
-            ck(label + ' 三字段齐全', all(a.get(k) for k in ('env_id', 'role', 'version')), a)
-            ck(label + ' 自报句含 env_id', a['env_id'] in na.env_anchor_line(a))
+    # 病15第19例：原 '新生态' 写死 '/workspace/新生态'（易失目录，被清空后靠 cwd/last_repo
+    # 回退也能读出某身份 → 假绿，判据没真测「从该目录的 ENV_ID.json 读三字段」）。
+    # 改临时 fixture：自足 ENV_ID.json，判据语义不变，去掉对易失静态路径的依赖（S-02）。
+    # 不动 env_anchor 实现去迁就一个不存在的目录。
+    with tempfile.TemporaryDirectory() as _neweco_root:
+        with open(os.path.join(_neweco_root, 'ENV_ID.json'), 'w', encoding='utf-8') as _f:
+            json.dump({'env_id': 'neweco-main', 'role': '新生态·规则策源',
+                       'version': '2.0.0', 'repo': 'neweco'}, _f)
+        for label, root in [
+            ('520pro 源仓', ROOT),
+            ('新生态(临时fixture)', _neweco_root),
+            ('起点仓(临时fixture)', _origin_root),
+        ]:
+            a = na.env_anchor(root)
+            ck(label + ' 读出身份', bool(a) and a.get('env_id', '').endswith(('main', 'dev', 'origin')),
+               a)
+            if a:
+                ck(label + ' 三字段齐全', all(a.get(k) for k in ('env_id', 'role', 'version')), a)
+                ck(label + ' 自报句含 env_id', a['env_id'] in na.env_anchor_line(a))
 
 print('── 反向：缺失/损坏/字段不全一律 None（不伪造身份）──')
 with tempfile.TemporaryDirectory() as td:

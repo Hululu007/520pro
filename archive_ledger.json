@@ -3701,6 +3701,28 @@
    "result": "ok",
    "event_ref": "commit d94d18e",
    "note": "v0.8.91 P0-0d：版本三值+闸C拆两档+head自动写入+handoff三句+接中枢；test_handoff 18/0 反判据真红；C包注册缺失/D补报503记UNKNOWN"
+  },
+  {
+   "ts": "2026-12-08T04:35:34",
+   "round": "archive 方法论_交付受控词20261208.md @0a93cdd",
+   "artifact": "方法论_交付受控词20261208.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "gNh1tLews7h007ygILAipz",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 0a93cdd",
+   "note": "锚 0a93cdd；交付受控词改为过闸自动；两处 core-8 同改 sha256=430ebe3f"
+  },
+  {
+   "ts": "2026-12-08T04:36:55",
+   "round": "archive 交付报告_0.8.92-dev.md @0a93cdd",
+   "artifact": "交付报告_0.8.92-dev.md",
+   "target": "📦 产物归档/文档",
+   "node_id": "9vuMyEk91iouDglbU4HpEn",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 0a93cdd",
+   "note": "v0.8.92-dev 交付报告：core-8 M3 修订两处同改 430ebe3f；三单三行齐 dlv_check PASS；verify PASS 0/0；锚 commit 0a93cdd"
   }
  ]
 }

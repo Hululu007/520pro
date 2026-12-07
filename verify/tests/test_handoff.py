@@ -122,7 +122,7 @@ def main():
     # §1「当前主线」写整段过期流水账（13 处 v0.8.89）照样 16✓/0✗。
     # 现核：§1 段内版本号必须 == VERSION（写旧即红）+ 三句（现状/下一步/卡点）齐全。
     seg = body.split('## 1. 当前主线', 1)[1].split('\n## ', 1)[0] if '## 1. 当前主线' in body else ''
-    sver = re.search(r'VERSION=([0-9]+\.[0-9]+\.[0-9]+)', seg)
+    sver = re.search(r'VERSION=([0-9]+\.[0-9]+\.[0-9]+(?:-dev)?)', seg)
     sgot = sver.group(1) if sver else ''
     sfile_ver = ''
     try:
@@ -141,7 +141,7 @@ def main():
         ver = open(os.path.join(REPO, 'VERSION'), encoding='utf-8').read().strip().splitlines()[0]
     except Exception:
         pass
-    m = re.search(r'版本[:：]\s*`?(\d+\.\d+\.\d+)', body)
+    m = re.search(r'版本[:：]\s*`?(\d+\.\d+\.\d+(?:-dev)?)', body)
     got = m.group(1) if m else ''
     check(f'版本号与 VERSION 一致（{got} vs {ver}）', bool(ver) and got == ver,
           '交接摘要过期：接手的人会按旧版本口径干活')

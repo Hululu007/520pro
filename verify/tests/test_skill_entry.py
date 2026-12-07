@@ -51,8 +51,9 @@ rc, out = run(['bash', ps, '--status'])
 # 推→pre-push 跑本判据→本判据读到本次推送日志→误红→推失败（2026-11-18 实测死锁）。
 # 正解：只验「薄壳转调到达正门且出三态标记之一」，日志内容可变不参与断言；
 # 薄壳路径推导错时正门不在位（含「不在位」）仍被排除，识别范围回归对象范围。
-status_markers = ('最近一次推送', '尚无推送记录', '无法判定：日志无')
-check('push-safe 薄壳真转调 hooks/git_push_safe.sh（--status 出三态之一，非「不在位」）',
+status_markers = ('最近一次推送', '尚无推送记录', '无法判定：日志无',
+                  'PUSH VERDICT=', '结论：VERDICT=')
+check('push-safe 薄壳真转调统一推闸 push.sh（--status 出 PUSH VERDICT，非「不在位」）',
       any(m in out for m in status_markers) and '不在位' not in out,
       out[:80].replace('\n', ' '))
 

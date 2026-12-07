@@ -12,11 +12,13 @@ fi
 TARGET="$(pwd)"
 SELFTEST=0
 REPO_ONLY=0
+SUMMARY_JSON=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="${2:-$TARGET}"; shift 2 2>/dev/null || shift ;;
     --selftest) SELFTEST=1; shift ;;
     --repo-only) REPO_ONLY=1; shift ;;
+    --summary-json) SUMMARY_JSON=1; shift ;;
     *) shift ;;
   esac
 done
@@ -37,7 +39,8 @@ fi
 FAILS=0
 UNKNOWNS=0
 ok(){ printf "  %s✓%s %s\n" "$C_OK" "$C_DIM" "$1"; }
-no(){ FAILS=$((FAILS + 1)); printf "  %s✗%s %s\n" "$C_NO" "$C_DIM" "$1"; }
+FAIL_ITEMS=()
+no(){ FAILS=$((FAILS + 1)); FAIL_ITEMS+=("$1"); printf "  %s✗%s %s\n" "$C_NO" "$C_DIM" "$1"; }
 opt(){ UNKNOWNS=$((UNKNOWNS + 1)); printf "  %s·%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
 # ★ v0.8.14（B4·WARN 分级）：卫生问题用黄叹号，与"绿✓通过/红✗失败"三态区分——不折叠
 warn(){ printf "  %s⚠%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
@@ -125,11 +128,16 @@ for gw in task_wait_guard agent_turns_guard; do
     no "hooks/$gw.py 缺失或语法错误——防卡死执行闸缺件"
   fi
 done
-# 3) SSH 兜底段限时——兜底不是法外之地
-if grep -q 'timeout 300 git push "\$ssh_url"' "$TARGET/hooks/git_push_safe.sh" 2>/dev/null; then
-  ok "git_push_safe SSH 段 timeout 300（兜底段限时在位）"
+# 3) 兜底段限时——推闸 v2 后逻辑收口到 ~/.codebuddy/push.sh（hooks/git_push_safe.sh 退役为薄壳）
+#    判据改为查统一推闸的 per-attempt timeout（GIT_PUSH_ATTEMPT_TIMEOUT / timeout "$TIMEOUT"），
+#    不再查旧脚本里已退役的 'timeout 300 git push $ssh_url'（M2：判据跟真源走，不追过期副本）。
+PUSH_SH="${HOME}/.codebuddy/push.sh"
+if [ -f "$PUSH_SH" ] && grep -q 'GIT_PUSH_ATTEMPT_TIMEOUT' "$PUSH_SH" && grep -q 'timeout "$TIMEOUT"' "$PUSH_SH"; then
+  ok "统一推闸 push.sh per-attempt timeout 在位（兜底段限时收口）"
+elif grep -q 'timeout 300 git push "\$ssh_url"' "$TARGET/hooks/git_push_safe.sh" 2>/dev/null; then
+  ok "git_push_safe SSH 段 timeout 300（旧布局兜底段限时在位）"
 else
-  no "git_push_safe SSH 段未限时——兜底推送可能挂死"
+  no "推送兜底段未限时——push.sh 与旧 git_push_safe.sh 都查不到限时"
 fi
 # 3b) 推送纪律冲突裁决指针防删（v0.8.82 增量）：registry.md 推送纪律行必须显式声明
 #     平台技能裸 push 法在本仓不适用。两段跨层文本无法合并，只能写死优先级；删这句
@@ -1048,6 +1056,17 @@ fi
 
 echo "============================================"
 printf '汇总：✓ 通过 ／ ✗ 失败 %d ／ · 不适用或无法判定 %d\n' "$FAILS" "$UNKNOWNS"
+if [ "$SUMMARY_JSON" = "1" ]; then
+  if [ "$FAILS" -gt 0 ]; then _v="FAIL"; else _v="PASS"; fi
+  printf '{"gate":"verify","verdict":"%s","fails":%d,"unknowns":%d,"fail_items":[' "$_v" "$FAILS" "$UNKNOWNS"
+  _i=0
+  for _f in "${FAIL_ITEMS[@]}"; do
+    [ "$_i" -gt 0 ] && printf ','
+    printf '%s' "$_f" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip(), ensure_ascii=False), end="")'
+    _i=$((_i+1))
+  done
+  printf ']}\n'
+fi
 if [ "$FAILS" -gt 0 ]; then
   echo "✗ 自检未通过（退出码 2）——红项在上方，逐条处置后重跑"
   exit 2
