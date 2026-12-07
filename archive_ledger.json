@@ -3723,6 +3723,17 @@
    "result": "ok",
    "event_ref": "commit 0a93cdd",
    "note": "v0.8.92-dev 交付报告：core-8 M3 修订两处同改 430ebe3f；三单三行齐 dlv_check PASS；verify PASS 0/0；锚 commit 0a93cdd"
+  },
+  {
+   "ts": "2026-12-08T04:44:45",
+   "round": "evolve-log 0.8.92-dev",
+   "artifact": "版本演化台账记录 0.8.92-dev",
+   "target": "🧬 520进化论/版本演化台账",
+   "node_id": "E0GETdD3JaFiEQg6y0MqlO",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "VERSION=0.8.92-dev · commit 778268a；verify PASS 0/0；dlv_check 三单 PASS；archive 回执 ",
+   "note": "evolve-log 正门写入（v2.7.9 起自动回执）"
   }
  ]
 }
