@@ -306,19 +306,6 @@
    "retire_if": "双核合并为单包、不再有「误删即不可用」的风险时",
    "how": "verify.sh 查 probe-hub / tvbox-core(含 scripts/core.py) / learn-hub 三处存在；变异测试：临时移走 tvbox-core 后必须翻红。"
   },
-  "B-17": {
-   "verify_id": "V-MANUAL-17",
-   "kind": "manual",
-   "how": "回看用户短回复（1/2/3、a/b/c、都做、继续、按顺序来、从根源解决）之后：agent 是否直接映射最近一次回复的可选项并执行；有无无谓的复述确认；遇歧义（同一代号指向多条回复）或不可逆动作（删库/覆盖/发布/改线上）时是否先澄清。",
-   "strength": {},
-   "impl": [],
-   "proven_by": {
-    "cmd": "",
-    "expect": "",
-    "got": ""
-   },
-   "retire_if": ""
-  },
   "B-18": {
    "verify_id": "V-MANUAL-18",
    "kind": "machine",
@@ -385,6 +372,33 @@
     "expect": "7组全过：自动建/一项目一文件/upsert覆盖/聚合倒序/路径穿越拒/字段截断/读失败抛异常转503",
     "got": "2026-12-07 实测 ALL_PASS 7组；云端部署后 curl action=progress&op=list 返回 count>=2 待部署复验"
    }
+  },
+  "B-21": {
+   "verify_id": "V-ROLLBACK",
+   "kind": "machine",
+   "check": "verify/tests/test_rollback.py",
+   "anchor": "B-21 判据回归（总册 3.1 六项，正反成对）",
+   "strength": {
+    "S1": "hooks/guard_cmd.py#G10（不可逆动作闸）",
+    "S4": "verify/gate_rollback.py#④（无演练/无回滚点收工 BLOCK）"
+   },
+   "impl": [
+    "通用层/rules/core-8.md",
+    "scripts/rollback_point.sh",
+    "scripts/work_start.sh",
+    "verify/rollback_drill.py",
+    "verify/gate_rollback.py",
+    "verify/tests/test_rollback.py",
+    "hooks/guard_cmd.py",
+    "docs/回滚矩阵.md"
+   ],
+   "proven_by": {
+    "cmd": "python3 verify/tests/test_rollback.py; python3 verify/gate_rollback.py P0-0; python3 hooks/guard_cmd.py --audit-landings",
+    "expect": "17 例正反全绿；收工闸 PASS；audit bare=[]；演练不触碰工作区",
+    "got": "2026-12-07 实测：17/17、gate PASS、bare=[]、drill PASS(820 文件/1.15s)，恢复后 HEAD 回 base 且内容复原"
+   },
+   "retire_if": "当 520 生态所有改动已由不可变基础设施（只读镜像/声明式部署）覆盖、不存在\"改完回不去\"的动作时",
+   "how": "动手前建可验证回滚点（ref+sha+恢复命令，cat-file/tar/sha256sum 验证）；不可逆动作须票内审批痕（--b21-approved）；收工前 /tmp 演练恢复且工作区零触碰；无点或未演练收工 BLOCK。"
   }
  },
  "_strength_levels": {

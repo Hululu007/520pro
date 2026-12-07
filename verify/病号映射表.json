@@ -135,7 +135,11 @@
     "anchor": "S233①",
     "evidence": "能力层/tvbox/skills/probe-hub/references/S234_jadx类名级壳侦察与写源分档.md §2/§3",
     "registered": "2026-11-15"
-   }
+   },
+   "symptoms": [
+    "G3"
+   ],
+   "seen": 1
   },
   {
    "id": "方向1",

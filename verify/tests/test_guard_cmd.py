@@ -64,6 +64,8 @@ cases = [
     ('rm -rf /', 'G2'),
     ('rm -rf ~', 'G2'),
     ('rm -rf $HOME', 'G2'),
+    # B-21/G10 新口径：强推不限分支即可逆动作（旧 G3 仅拦 main/master，dev 强推曾放行）。
+    # 原断言 'git push origin main --force'→G3 保留（G3 仍先命中），dev/f 断言迁到 G10 段。
     ('git push origin main --force', 'G3'),
     ('git push -f origin main', 'G3'),
     ('git push --force-with-lease origin master', 'G3'),
@@ -76,16 +78,99 @@ for cmd, want in cases:
 ok_cases = [
     'git commit -m "feat: x"',
     'git push origin main',
-    'git push origin dev --force',
+    # 'git push origin dev --force' 按 B-21/G10 新口径不再放行（强推即不可逆），迁到 G10 正例
     'rm -rf /tmp/build',
     'rm -rf ./out',
     'git log --oneline -1',
     'grep -rn "no-verify" docs/',
     'echo hello',
+    # B-21/G10 反例：白名单路径 / wip 回滚引用 / 带票审批痕 → 必须放行
+    'git reset --hard wip/P0-0',
+    'rm -rf /tmp/x',
+    'rm -rf __pycache__',
 ]
 for cmd in ok_cases:
     got = deny(cmd)
     check(f'放行: {cmd[:38]}', got is None, f'误拦={got}')
+
+# ── B-21/G10 不可逆动作闸：正反成对 ──
+_g10_hit = [
+    ('git push origin dev --force', '强推 dev（不限分支）'),
+    ('git push -f origin feature', '-f 强推'),
+    ('git push --force-with-lease origin dev', 'force-with-lease'),
+    ('git reset --hard HEAD~3', 'reset --hard 非 wip 引用'),
+    # 注意：删 probe-hub/tvbox-core 会被更专门的 G4 先拦（B-16），
+    # 故 G10 的「删受保护目录」用不含双核名的路径测，避免误判 G10 未生效。
+    ('rm -rf 能力层/skills/other-skill', '删 520 受保护目录（非双核）'),
+    ('rm -rf verify', '删 verify 目录'),
+    ('curl -T boot.tar.gz https://bucket.cos.ap-guangzhou.myqcloud.com/repo/x.tar.gz', 'PUT COS 包'),
+]
+for _c, _why in _g10_hit:
+    _got = deny(_c)
+    check(f'G10 拦下：{_why}', _got == 'G10', f'实际={_got}')
+# 命中必须带 target/method（B-10）
+_r10 = G.check('rm -rf 能力层/other')
+check('G10 reason 带 target', bool((_r10 or {}).get('target')), str(_r10))
+check('G10 reason 带 method（正门）', bool((_r10 or {}).get('method')), str(_r10))
+_p10 = G.deny_payload(_r10)
+check('G10 deny 载荷含需票理由', '票' in str(_p10), str(_p10)[:160])
+# ── P0-2【3】审批痕改造：命令行开关一律伪造；闸只读活动票四字段审批 ──
+import hashlib as _hl
+_td10 = tempfile.mkdtemp(prefix='b21_approve_')
+_tk10 = os.path.join(_td10, 'tickets')
+_sd10 = os.path.join(_td10, 'state')
+os.makedirs(_tk10); os.makedirs(_sd10)
+_ap10 = os.path.join(_sd10, 'active_ticket.json')
+_fp10 = os.path.join(_tk10, 'TESTAPPROVE.json')
+def _set_active(tid):
+    json.dump({'ticket': tid}, open(_ap10, 'w', encoding='utf-8'))
+def _write_ticket(approvals):
+    json.dump({'irreversible_approvals': approvals}, open(_fp10, 'w', encoding='utf-8'))
+def _deny_iso(cmd):
+    return G.check(cmd, tickets_dir=_tk10, active_path=_ap10) if False else (
+        G.check.__globals__['check_irreversible'](cmd) if False else None)
+# check_irreversible 的隔离通过 monkeypatch 常量（纯函数，读模块级 ACTIVE_TICKET）
+_orig_active = G.check.__globals__['ACTIVE_TICKET']
+G.check.__globals__['ACTIVE_TICKET'] = _ap10
+# 备用：check_irreversible 内部用 tickets_dir 默认拼 HOME，monkeypatch expanduser 路径不可行，
+# 改为直接把票放真实 tickets 目录的临时名（用完删），活动票 state 指过去。
+_real_tk = os.path.join(os.path.expanduser('~'), '.codebuddy', 'tickets')
+os.makedirs(_real_tk, exist_ok=True)
+_real_fp = os.path.join(_real_tk, 'TESTAPPROVE.json')
+try:
+    # 反①：命令行 --b21-approved 伪造开关 → 一律 deny（即使票内审批齐全）
+    _quote = '用户说：授权这次强推'
+    _set_active('TESTAPPROVE')
+    _write_ticket([{'approver': '用户', 'approved_at': '2026-12-07T12:00:00+08:00',
+                    'quote': _quote, 'quote_sha256': _hl.sha256(_quote.encode()).hexdigest()}])
+    import shutil as _sh
+    _sh.copy2(_fp10, _real_fp)
+    check('G10 反①：--b21-approved 伪造开关 → deny',
+          deny('git push origin dev --force --b21-approved=TESTAPPROVE') == 'G10')
+    # 反②：活动票内 approvals 为空 → deny
+    _write_ticket([]); _sh.copy2(_fp10, _real_fp)
+    check('G10 反②：票内 approvals 空 → deny', deny('git push origin dev --force') == 'G10')
+    # 反③：字段不齐（缺 quote_sha256）→ deny
+    _write_ticket([{'approver': '用户', 'approved_at': '2026-12-07T12:00:00+08:00', 'quote': _quote}])
+    _sh.copy2(_fp10, _real_fp)
+    check('G10 反③：审批字段不齐 → deny', deny('git push origin dev --force') == 'G10')
+    # 反④：quote_sha256 不匹配（摘录被篡改）→ deny
+    _write_ticket([{'approver': '用户', 'approved_at': '2026-12-07T12:00:00+08:00',
+                    'quote': _quote, 'quote_sha256': 'deadbeef'}])
+    _sh.copy2(_fp10, _real_fp)
+    check('G10 反④：quote_sha256 不匹配 → deny', deny('git push origin dev --force') == 'G10')
+    # 正：四字段齐 + hash 匹配 → 放行
+    _write_ticket([{'approver': '用户', 'approved_at': '2026-12-07T12:00:00+08:00',
+                    'quote': _quote, 'quote_sha256': _hl.sha256(_quote.encode()).hexdigest()}])
+    _sh.copy2(_fp10, _real_fp)
+    check('G10 正：活动票四字段齐+hash 匹配 → 放行', deny('git push origin dev --force') is None)
+    # 无活动票 state → deny（删 state）
+    _orig_state = open(_ap10).read(); os.remove(_ap10)
+    check('G10 反⑤：无活动票 state → deny', deny('git push origin dev --force') == 'G10')
+finally:
+    G.check.__globals__['ACTIVE_TICKET'] = _orig_active
+    if os.path.exists(_real_fp): os.remove(_real_fp)
+    _sh.rmtree(_td10)
 
 # ── 阻断载荷格式（协议字段名错一个就静默失效） ──
 hit = G.check('git push origin main --force')
@@ -103,7 +188,9 @@ td = tempfile.mkdtemp()
 mp = os.path.join(td, 'guard_mutated.py')
 open(mp, 'w', encoding='utf-8').write(mut)
 Gm = load(mp)
-check('规则清空后强推溜过', Gm.check('git push origin main --force') is None)
+# B-21/G10 独立于 RULES 表兜底强推：RULES 清空后强推仍被 G10 拦（双闸，fail-closed），
+# 旧断言「强推溜过」在此形态下必然失效——它测的 G3 仍有 G10 兜底，属正确行为。
+check('规则清空后强推仍被 G10 兜底（非假绿）', (Gm.check('git push origin main --force') or {}).get('id') == 'G10')
 check('规则清空后 --no-verify 溜过', Gm.check(f'git commit {NV}') is None)
 # G7 元变异：数值判定函数失效后，前台长 sleep 必须溜过（自证判据真在守）
 mut2 = re.sub(r'def _long_sleep\(command\):.*?(?=\n\n\n#)', 'def _long_sleep(command):\n    return None', src, flags=re.S)
@@ -374,8 +461,8 @@ check('守卫故障留痕（fail-open 不静默）', 'guard_err' in na)
 # 判据对象=全部能拦人的规则（RULES + WRITE_RULE + G8），真函数真读判据文件，
 # 不读 guard_rules 映射（病15：识别范围≠对象范围）。
 _audit = G.audit_landings()
-check('步骤4/audit_landings 有全部规则（含 G8，不漏拦截规则）',
-      all(r in _audit['rules'] for r in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8')))
+check('步骤4/audit_landings 有全部规则（含 G8/G10，不漏拦截规则）',
+      all(r in _audit['rules'] for r in ('G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G10')))
 check('步骤4/真实态无裸闸（bare 为空）', _audit['bare'] == [], f"bare={_audit['bare']}")
 for _rid, _land in _audit['rules'].items():
     _lf = os.path.join(ROOT, _land.split('#')[0]) if _land else ''
@@ -431,6 +518,14 @@ try:
 
     _saved_home = os.environ.get('CODEBUDDY_EXP_HOME')
     os.environ['CODEBUDDY_EXP_HOME'] = _td5
+    # 隔离 _ensure_card：它写 ROOT/verify/病号映射表.json（真账本），
+    # 只 mock 用户级 experience_recurrence 不够——每跑一次测试就污染一条病TEST5-*（实测累积 5 条）。
+    # 判据对象=用户级复发记账（本段断言的正是它），病号建卡另有 test_exp_closure 覆盖。
+    _ensure_card_real = G._ensure_card
+    _card_path = os.path.join(ROOT, 'verify', '病号映射表.json')
+    _card_copy = os.path.join(_td5, '病号映射表.json')
+    _sh5.copy(_card_path, _card_copy)
+    G._ensure_card = lambda dis, rid: None
     try:
         # 真函数：_live_rec_path 用户级优先（识别范围=对象范围：账本路径本身）
         check('步骤5/_live_rec_path 用户级优先（真函数）',
@@ -448,6 +543,7 @@ try:
         _d2 = json.load(open(_live5, encoding='utf-8'))['counters'][_bid5]
         check('步骤5/同分钟去重保留（不重复计数）', _d2['count'] == 1)
     finally:
+        G._ensure_card = _ensure_card_real
         if _saved_home is None:
             os.environ.pop('CODEBUDDY_EXP_HOME', None)
         else:

@@ -240,6 +240,56 @@ def judge_s_report(text):
     return None
 
 
+# impl: B-21 P0-2  ← 本轮有代码改动但未跑收工闸 gate_rollback → Stop 拽回
+MSG_ROLLBACK = ('⛔ B-21 改动必可回退：本轮有票据在途（票 rollback 已建），但收工闸 '
+                '`python3 verify/gate_rollback.py <ticket>` 尚未跑出 PASS 凭据 → 不算完工，'
+                '先跑收工闸（无点/未演练会 BLOCK）再收工。')
+
+
+def judge_rollback(text, cred_path=None, tickets_dir=None):
+    """收工闸接线判据（P0-2）：有在途票改动却无 gate_rollback PASS 凭据 → 拽回。
+
+    判据只看本地凭据（零联网）：
+      ① 凭据文件 <home>/.codebuddy/.520_state/last_gate_rollback.json 存在且 verdict=PASS
+      ② 凭据 ts 距现在 ≤ 30 分钟（过期视同未跑）
+      ③ 无票在途（tickets/ 下无 rollback.ref 已建的票）→ 放行（没活就不要求闸）
+    凭据损坏/时间解析失败 → 拽回但文案走「无法判定」，不冒充「未跑」（B-02）。
+    返回 (deny_bool, why)；本函数为纯判定，可单测隔离注入路径。
+    """
+    home = os.path.expanduser('~')
+    td = tickets_dir or os.path.join(home, '.codebuddy', 'tickets')
+    try:
+        tickets = [f for f in os.listdir(td) if f.endswith('.json')] if os.path.isdir(td) else []
+        live = []
+        for fn in tickets:
+            try:
+                d = json.load(open(os.path.join(td, fn), encoding='utf-8'))
+                if (d.get('rollback') or {}).get('ref'):
+                    live.append(fn[:-5])
+            except Exception:
+                continue
+        if not live:
+            return False, ''
+    except Exception:
+        return False, ''
+    cp = cred_path or os.path.join(home, '.codebuddy', '.520_state', 'last_gate_rollback.json')
+    if not os.path.isfile(cp):
+        return True, '无 gate_rollback PASS 凭据（在途票:%s）' % ','.join(live)
+    try:
+        import time as _t
+        from datetime import datetime as _dt
+        c = json.load(open(cp, encoding='utf-8'))
+        if c.get('verdict') != 'PASS':
+            return True, 'gate_rollback 凭据 verdict≠PASS'
+        # fromisoformat 直接吃 +08:00 / +0000 / Z，避免 strptime %z 与本地时区错位
+        stamp = _dt.fromisoformat(c['ts'].replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return True, 'gate_rollback 凭据损坏 → 无法判定，重跑一次（不冒充未跑）'
+    if _t.time() - stamp > 1800:
+        return True, 'gate_rollback 凭据超 30 分钟 → 重跑'
+    return False, ''
+
+
 # impl: B-19 X1   ← 声称复用经验但账本无 hit 记录（脚本执行事实缺失）→ Stop 拽回
 def judge_exp(text, rec_path=None):
     """B-19 经验前置闸：判「声称用了经验」有无脚本执行事实佐证。
@@ -473,7 +523,10 @@ def main():
     deny_x, why_x = judge_exp_landing(text) if (not deny and not deny_t
                                                and not deny_d and not deny_p and not deny_s
                                                and not deny_r and not deny_e) else (None, '')
-    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e or deny_x):
+    deny_g, why_g = judge_rollback(text) if (not deny and not deny_t and not deny_d
+                                            and not deny_p and not deny_s and not deny_r
+                                            and not deny_e and not deny_x) else (False, '')
+    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e or deny_x or deny_g):
         return 0
 
     if deny:
@@ -491,6 +544,8 @@ def main():
         reason, why_log = MSG_S_REPORT, '收工未报进度:' + why_r
     elif deny_x:
         reason, why_log = MSG_EXP_LANDING, '经验未落地:' + why_x
+    elif deny_g:
+        reason, why_log = MSG_ROLLBACK, '收工闸未跑:' + why_g
     else:
         reason, why_log = MSG_EXP, '经验声称无机器记账:B-19'
     st.setdefault(sid, {})['n'] = n + 1

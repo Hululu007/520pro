@@ -37,6 +37,7 @@ fail-open 但出声:
   「静默失效」比「不设防」更危险，所以必须留痕。
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -354,6 +355,113 @@ def check_write(path, content=None):
         # ③ RELEASES.md 版本行占位格式（G9）
         if low == 'releases.md':
             return find_bad_release_row(content)
+    # ④ B-21/G10：裸写账本 json 且同目录无 .bak（写路径判定，不看 content）
+    if low in LEDGER_NAMES and not _bak_exists_for(p):
+        return {**IRREVERSIBLE_RULE, 'target': '裸写账本 ' + low,
+                'method': '写前 cp 到 .bak.<ts> 并原子替换，或在活动票内写合规审批痕'}
+    return None
+
+
+# ── B-21/G10：不可逆动作闸（总册 3.1②）──
+# impl: B-21 S1   ← G10 不可逆动作闸：强推/非wip reset/删受保护目录/PUT COS/裸写账本，审批只读活动票
+# 编号用 G10 而非总册写的 G9：本文件 G9 已被 RELEASE_RULE（RELEASES.md 版本行）占用，
+# 按 M4 编号不重号、不跳号，顺延 G10。交付报告标注此偏差。
+# 判据锚定命令起始位；审批只读「活动票」（work_start 写入 .520_state/active_ticket.json，
+# 不经命令行传入）内的 irreversible_approvals，且每条审批须四字段齐 + quote_sha256 校验。
+# 命令行 --b21-approved= 一律视为伪造（P0-2【3】：开关可伪造，已删除）。
+# reason 必带 target/method（B-10）。
+IRREVERSIBLE_RULE = {
+    'id': 'G10',
+    'why': 'B-21 不可逆动作（强推 / reset --hard 非 wip / 删 520 受保护目录 / PUT COS 包 / 裸写账本）'
+           '必须有活动票 + 票内合规审批痕',
+    'fix': '开票据、在票内写 irreversible_approvals（approver/approved_at/quote/quote_sha256 四字段齐）'
+           '后由活动票自动生效；或改用可恢复路径（wip/ 引用、版本化包名、账本写前 .bak）。'
+           '命令行 --b21-approved= 无效（伪造）',
+}
+# P0-2【3】：命令行审批开关已删除——出现即伪造，必须 deny
+FORGED_MARK = re.compile(r'--b21-approved')
+APPROVAL_FIELDS = ('approver', 'approved_at', 'quote', 'quote_sha256')
+ACTIVE_TICKET = os.path.join(os.path.expanduser('~'), '.codebuddy', '.520_state', 'active_ticket.json')
+# rm -rf 只拦 520 受保护目录 + 家目录变体；/tmp、__pycache__、.bak、普通相对目录一律放行，
+# 避免"拦太多逼人关钩子"（S-06 不扩大拦截范围）。
+PROTECTED_DIRS = ('能力层', '通用层', 'hooks', 'verify', 'scripts', 'docs',
+                  'probe-hub', 'tvbox-core', 'learn-hub', 'boot', '通用层/rules')
+LEDGER_NAMES = ('experience_recurrence.json', '病号映射表.json', 'delivery_debt.json')
+_CMD_START = r'(?:^|[;&|]\s*)\s*'
+
+
+def _b21_approved(cmd=None, tickets_dir=None, active_path=None):
+    """审批只读活动票（不接受命令行参数）；命令行出现 --b21-approved= 一律视为伪造 → False。
+
+    合规审批须满足：
+      ① 活动票 state 存在且指向一张真实票
+      ② 票内 irreversible_approvals 至少一条四字段齐（approver/approved_at/quote/quote_sha256）
+      ③ quote_sha256 == sha256(quote)（防摘录被篡改）
+    参数 tickets_dir/active_path 仅供隔离测试注入；真实运行不传。
+    """
+    if FORGED_MARK.search(str(cmd or '')):
+        return False
+    try:
+        ap = active_path or ACTIVE_TICKET
+        if not os.path.isfile(ap):
+            return False
+        aid = json.load(open(ap, encoding='utf-8')).get('ticket', '')
+        if not aid or not re.fullmatch(r'[\w.-]+', aid):
+            return False
+        td = tickets_dir or os.path.join(os.path.expanduser('~'), '.codebuddy', 'tickets')
+        fp = os.path.join(td, aid + '.json')
+        if not os.path.isfile(fp):
+            return False
+        approvals = json.load(open(fp, encoding='utf-8')).get('irreversible_approvals') or []
+        for a in approvals:
+            if not isinstance(a, dict) or not all(a.get(k) for k in APPROVAL_FIELDS):
+                continue
+            if hashlib.sha256(str(a['quote']).encode('utf-8')).hexdigest() == a['quote_sha256']:
+                return True
+        return False
+    except Exception:
+        return False
+
+
+def _bak_exists_for(path):
+    """目标账本同目录是否已有 .bak 备份。"""
+    try:
+        d = os.path.dirname(os.path.abspath(os.path.expanduser(str(path)))) or '.'
+        return any(f.endswith('.bak') for f in os.listdir(d))
+    except Exception:
+        return False
+
+
+def check_irreversible(command):
+    """返回 G10 命中 dict（含 target/method）或 None。纯判定，无副作用。"""
+    cmd = str(command or '')
+    if not cmd or _b21_approved(cmd):
+        return None
+    # ① git push --force / -f / --force-with-lease（不限分支；B-21 新口径）
+    if re.search(_CMD_START + r'git\b[^|;&\n]*\bpush\b[^|;&\n]*\s(?:--force(?:-with-lease)?|-f)(?=\s|$)', cmd):
+        return {**IRREVERSIBLE_RULE, 'target': 'git push --force', 'method': '改用 wip/ 引用 + 审批痕或 revert'}
+    # ② git reset --hard 指向非 wip/ 引用
+    for m in re.finditer(_CMD_START + r'git\b[^|;&\n]*\breset\s+--hard\s+(\S+)', cmd):
+        ref = m.group(1).strip('"\'')
+        if not ref.startswith('wip/'):
+            return {**IRREVERSIBLE_RULE, 'target': 'git reset --hard ' + ref,
+                    'method': '改指向 wip/<ticket> 回滚点'}
+    # ③ rm -rf 520 受保护目录 / 家目录（白名单 /tmp、__pycache__、.bak 放行）
+    for m in re.finditer(_CMD_START + r'rm\b[^|;&\n]*\s-[a-zA-Z]*[rR][a-zA-Z]*\s+([^\s;|&]+)', cmd):
+        t = m.group(1).strip('"\'')
+        if '/tmp/' in t or '__pycache__' in t or '.bak' in t or t.startswith('./'):
+            continue
+        if any(p in t for p in PROTECTED_DIRS) or t in ('/', '~', '$HOME') or t.startswith(('/root', '/home')):
+            return {**IRREVERSIBLE_RULE, 'target': 'rm -rf ' + t, 'method': '限定白名单路径或开票审批'}
+    # ④ curl -T / -X PUT 指向 COS 包
+    if re.search(_CMD_START + r'curl\b[^|;&\n]*(?:-T\s|-X\s+PUT\b)', cmd) and re.search(r'cos|\.tar\.gz', cmd):
+        return {**IRREVERSIBLE_RULE, 'target': 'curl PUT COS 包', 'method': '版本化包名，不覆盖已发布包'}
+    # ⑤ 裸写账本 json（shell 重定向）且同目录无 .bak
+    for m in re.finditer(r'>\s*([^\s;|&>]+\.json)\b', cmd):
+        t = m.group(1)
+        if os.path.basename(t) in LEDGER_NAMES and not _bak_exists_for(t):
+            return {**IRREVERSIBLE_RULE, 'target': '写账本 ' + os.path.basename(t),
+                    'method': '写前 cp 到 .bak.<ts> 并原子替换'}
     return None
 
 
@@ -377,6 +485,11 @@ def check(command):
         elif r.get('pat'):
             if re.search(r['pat'], cmd):
                 return r
+    # B-21/G10：不可逆动作闸（在所有 RULES 之后判，避免与 G2/G3 的既有拦法冲突；
+    # 命中即带 target/method 的 G10，reason 更明确指向"需票"）
+    irr = check_irreversible(cmd)
+    if irr:
+        return irr
     return None
 
 
@@ -533,6 +646,8 @@ def audit_landings():
     # G8 是 check_flood 动态返回的拦截规则（不在 RULES 表里，但同样能 deny），
     # 必须纳入自检对象范围，否则"能拦人的规则"与"被自检的规则"不一致（病15）。
     rules.append('G8')
+    # G10（B-21 不可逆动作闸）走 check_irreversible，同样能 deny，纳入自检。
+    rules.append('G10')
     # G9 走 check_write 的 RELEASES 判据（独立于 WRITE_RULE/G6），同样能 deny，
     # 一并纳入自检——漏了就是「能拦人的规则没被自检」的病15 假绿。
     result = {rid: gate_target(rid) for rid in rules}

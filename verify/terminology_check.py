@@ -94,6 +94,18 @@ def read(p):
         return ''
 
 
+def load_retired(repo):
+    """退役登记唯一真源 verify/rule_retired.json → {id: record}；缺文件/坏 JSON 记无法判定。"""
+    p = os.path.join(repo, 'verify', 'rule_retired.json')
+    if not os.path.isfile(p):
+        return None
+    try:
+        d = json.load(open(p, encoding='utf-8'))
+        return {r['id']: r for r in d.get('retired', [])}
+    except Exception:
+        return None
+
+
 def check_numbering(repo):
     """M4：core-8 的每条都必须带 B-xx 标注，且序号与编号一一对应、不跳不重（条数随真源走，不写死）。
 
@@ -134,6 +146,42 @@ def check_numbering(repo):
         rec('T1', '✗', '；'.join(problems) + '（M4 禁跳号、禁悬空标签）')
     else:
         rec('T1', '✓', f'B 编号连续且与序号对齐 B-01…B-{len(bs):02d}（共 {len(bs)} 条）')
+    # T1b（P0-0b）：墓碑行 ↔ 退役表一一对应，且退役记录四字段齐 + superseded_by 指向现存。
+    # 约束比"绝对不跳号"更强：跳号本身仍红，只有"号位有墓碑行 + 退役表登记 + 字段齐 + 指向现存"才放行。
+    retired = load_retired(repo)
+    tomb = set(re.findall(r'(?m)^\d+\.\s+\*\*(B-\d{2})[^*]*\*\*[^\n]*~~已退役', t))
+    if retired is None:
+        if tomb:
+            rec('T1b', '✗', 'core-8 有墓碑行但退役表缺失/损坏——无法判定，按未登记处理')
+        else:
+            rec('T1b', '·', '退役表不存在且无墓碑行——不适用')
+    else:
+        bad = []
+        need = ('id', 'tombstone_line', 'superseded_by', 'reason')
+        for bid in sorted(tomb):
+            r = retired.get(bid)
+            if not r:
+                bad.append(f'{bid} 墓碑行有、退役表无')
+                continue
+            miss = [k for k in need if not r.get(k)]
+            if miss:
+                bad.append(f'{bid} 退役记录缺字段 {miss}')
+            sp = str(r.get('superseded_by', ''))
+            if sp.startswith('B-'):
+                if sp not in bs:
+                    bad.append(f'{bid} superseded_by={sp} 指向不存在的 B 规则')
+            elif sp.startswith('H-'):
+                # H 段条目：须在 core-8 正文出现该 H 编号
+                if not re.search(r'(?m)^\s*[-*]\s+\*\*' + re.escape(sp) + r'\b', t):
+                    bad.append(f'{bid} superseded_by={sp} 指向不存在的提示区条目')
+            else:
+                bad.append(f'{bid} superseded_by={sp} 格式非法（须 B-xx 或 H-xx）')
+        for bid in sorted(set(retired) - tomb):
+            bad.append(f'{bid} 退役表有、core-8 无墓碑行')
+        if bad:
+            rec('T1b', '✗', '墓碑↔退役表脱钩：' + '；'.join(bad[:6]))
+        else:
+            rec('T1b', '✓', f'墓碑↔退役表一一对应，{len(tomb)} 条退役记录四字段齐且指向现存')
     # M1…M7：只认行首的 "**M1 xxx**"，避免把 M-R60 之类混进来
     ms = sorted({int(m) for m in re.findall(r'(?m)^-\s+\*\*M(\d+)\s', t)})
     if ms:
@@ -252,22 +300,30 @@ def check_rule_map(repo):
         return
     t = read(c8)
     rows = re.findall(r'(?m)^\d+\.\s+\*\*(B-\d{2})[^*]*\*\*(.*)$', t)
-    core = {}
+    retired = load_retired(repo) or {}
+    core = {}          # 只含未退役（active）规则
+    tomb_ids = set()
     for bid, rest in rows:
+        if '~~已退役' in rest or bid in retired:
+            tomb_ids.add(bid)          # 墓碑行：占号位但不计预算、不对 rule_map
+            continue
         m = re.search(r'｜验证\s*(V-[A-Za-z0-9-]+)', rest)
         core[bid] = m.group(1) if m else None
     problems = []
+    # 墓碑行必须在退役表登记（T4 侧再守一道，与 T1b 同源同表）
+    for bid in sorted(tomb_ids - set(retired)):
+        problems.append(f'{bid} 墓碑行未登记退役表（预算不可据此豁免）')
     only_core = sorted(set(core) - set(rmap))
     only_map = sorted(set(rmap) - set(core))
     if only_core:
         problems.append(f'规则无映射：{", ".join(only_core)}')
     if only_map:
         problems.append(f'映射无规则：{", ".join(only_map)}')
-    # 规则预算：只增不减是 178 条的成因。旧生态 active 153 条 + retired 28 条 + deprecated 6 条，
-    # 退役了也没从正文拿掉，最后没人读得完。这里给个硬顶：超了必须先退役一条再进新的。
+    # 规则预算：只增不减是 178 条的成因。这里给个硬顶：超了必须先退役一条再进新的。
+    # P0-0b：预算只计未退役条目（读同一张退役表），墓碑占号位但不膨胀预算。
     BUDGET = 20
     if len(core) > BUDGET:
-        problems.append(f'core-8 已有 {len(core)} 条，超过预算 {BUDGET} 条——'
+        problems.append(f'core-8 未退役规则 {len(core)} 条，超过预算 {BUDGET} 条——'
                         f'新增规则必须先退役一条（B 号不复用），否则正文会一路膨胀到没人读完')
     no_tag = [k for k, v in core.items() if not v]
     if no_tag:
@@ -317,7 +373,7 @@ def check_rule_map(repo):
 def check_reserved_prefix(repo):
     """T5（F-8）：保留域前缀——规则文件里出现的 `X-NN` 编号，前缀必须已登记。
 
-    M4 声明了命名空间（B-01…B-16 / V-xxx / M-R### / §x / 第 x 章 / 20.x.y / M1…M7）。
+    M4 声明了命名空间（B-01…B-21 / V-xxx / M-R### / H-xx 提示区 / §x / 第 x 章 / 20.x.y / M1…M7）。
     但"声明"不等于"拦住"：谁都能在规则里新造一个 `C-01`，然后引用它，看着很正规，
     实际没有任何地方定义它——这就是悬空标签的温床。
 
@@ -326,7 +382,7 @@ def check_reserved_prefix(repo):
     """
     paths = [os.path.join(repo, '通用层', 'rules', 'core-8.md'),
              os.path.join(repo, 'verify', 'rule_map.json')]
-    allowed = {'B', 'M-R', 'V'}          # M4 登记的数字型前缀
+    allowed = {'B', 'M-R', 'V', 'H'}      # M4 登记的数字型前缀（H=提示区，P0-0b）
     seen, bad = {}, []
     for p in paths:
         if not os.path.exists(p):
@@ -341,7 +397,7 @@ def check_reserved_prefix(repo):
     if not seen:
         rec('T5', '·', '规则文件里未识别到编号前缀——无法判定')
     elif bad:
-        rec('T5', '✗', f'未登记的编号前缀 {len(bad)} 处（M4 只允许 B/M-R/V）：'
+        rec('T5', '✗', f'未登记的编号前缀 {len(bad)} 处（M4 只允许 B/M-R/V/H）：'
                        + '；'.join(bad[:5]))
     else:
         rec('T5', '✓', f'保留域前缀合规（{"/".join(sorted(seen))}，共 {sum(seen.values())} 处）')
@@ -517,6 +573,11 @@ def check_matrix_groups(repo):
         elif 6 not in gs and not truth_n:
             bad.append(f'{bid} 列在 S{"/S".join(str(x) for x in sorted(gs))} 组，'
                        f'但 rule_map 无强度登记——分组行写错')
+    # P0-2【4】全覆盖：rule_map 里每条规则必须出现在分组行，漏一条红（堵"漏检即绿"）
+    listed = set(groups)
+    missing = sorted(set(R) - listed)
+    if missing:
+        bad.append('规则未进强度矩阵分组行（漏检即绿）: ' + '、'.join(missing))
     # 条数列核对（同一规则只列一次时，声明条数应等于去重规则数）
     for g, ln, n_ids, n_decl in group_lines:
         if n_ids != n_decl:
