@@ -330,6 +330,68 @@ MSG_S_REPORT = ('⛔ S-12 施工节点必报：本轮有交付动作（出包/�
                 '再收工（status 四枚举、evidence 必填；网络失败记 CANNOT 不冒充已报）。'
                 '这条拦的是「要求别人报进度、自己却忘了报」——判的是本地凭据，零联网。')
 
+# S4-B2 经验落地拽回文案
+MSG_EXP_LANDING = ('⛔ B2 经验落地：本轮有拦截/复发计数（count≥2 且 active），却没升格——'
+                   '三选一收口：①写会红的判据（tests 文件:行）；②退役并写 closed_by；'
+                   '③写豁免进 docs/通病台账.md。判的是账本计数阈值，不是关键词。')
+
+
+def judge_exp_landing(text, rec_path=None, draft_path=None, session_ts=None,
+                      threshold=2):
+    """S4-B2 收工即登记：三条落地判据。纯函数、读本地账本、零联网。
+
+    a) 本轮出现拦截事件（counters[*].events 含本会话 ts）→ 对应卡 fix 不得停在"待补"
+    b) count>=threshold 且 status=active 且无 escalated 且无 closed_by → 三选一未做，拽回
+    c) 交付型会话（text 含交付段）→ 必须有进展草稿卡，status ∈ 四枚举（自由文本即红）
+
+    返回 (deny: bool|None, why: str)。None=无法判定（账本不可读），fail-open。
+    text 用 judge_delivery 的交付信号近似（避免循环 import）。
+    """
+    import json as _j, os as _o, datetime as _dt
+    home = _o.environ.get('CODEBUDDY_EXP_HOME') or _o.path.join(
+        _o.path.expanduser('~'), '.codebuddy', 'experience')
+    rp = rec_path or _o.path.join(home, 'experience_recurrence.json')
+    try:
+        rec = _j.load(open(rp, encoding='utf-8'))
+    except Exception:
+        return None, ''
+    counters = rec.get('counters') or {}
+    # b) 复发计数超阈值未升格
+    for k, c in counters.items():
+        if not isinstance(c, dict):
+            continue
+        if (c.get('status') == 'active' and (c.get('count') or 0) >= threshold
+                and not c.get('escalated') and not c.get('closed_by')):
+            return True, '复发未升格 %s count=%s' % (k, c.get('count'))
+    # a) 本轮拦截事件对应卡 fix 待补
+    if session_ts:
+        mp = _o.path.join(_o.path.dirname(_o.path.dirname(_o.path.abspath(__file__))),
+                          'verify', '病号映射表.json')
+        try:
+            mp_d = _j.load(open(mp, encoding='utf-8'))
+            cards = {x.get('id'): x for x in mp_d.get('diseases', [])}
+        except Exception:
+            cards = {}
+        for k, c in counters.items():
+            if not isinstance(c, dict):
+                continue
+            if any(str(e.get('ts', '')).startswith(session_ts) for e in (c.get('events') or [])):
+                card = cards.get(k)
+                if card and '待补' in (card.get('fix') or ''):
+                    return True, '本轮拦截 %s 对应卡 fix 待补' % k
+    # c) 交付型需进展草稿卡（四枚举）
+    if '交付' in text or 'commit' in text.lower() or '出包' in text:
+        dp = draft_path or _o.path.join(_o.path.expanduser('~'),
+                                        '.codebuddy', 'progress_draft.json')
+        try:
+            draft = _j.load(open(dp, encoding='utf-8'))
+            st = draft.get('status')
+            if st not in ('进行中', '待验收', '已交付', '已阻塞'):
+                return True, '交付型会话进展卡 status 非四枚举：%s' % st
+        except Exception:
+            return True, '交付型会话缺进展草稿卡'
+    return False, ''
+
 
 def main():
     ap = argparse.ArgumentParser(description='回合末拽回（Stop · B-13）')
@@ -408,7 +470,10 @@ def main():
     deny_e, why_e = judge_exp(text) if (not deny and not deny_t
                                        and not deny_d and not deny_p and not deny_s
                                        and not deny_r) else (False, '')
-    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e):
+    deny_x, why_x = judge_exp_landing(text) if (not deny and not deny_t
+                                               and not deny_d and not deny_p and not deny_s
+                                               and not deny_r and not deny_e) else (None, '')
+    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e or deny_x):
         return 0
 
     if deny:
@@ -424,6 +489,8 @@ def main():
         reason, why_log = MSG_DISCIPLINE, '施工纪律缺执行标记:' + why_s
     elif deny_r:
         reason, why_log = MSG_S_REPORT, '收工未报进度:' + why_r
+    elif deny_x:
+        reason, why_log = MSG_EXP_LANDING, '经验未落地:' + why_x
     else:
         reason, why_log = MSG_EXP, '经验声称无机器记账:B-19'
     st.setdefault(sid, {})['n'] = n + 1
