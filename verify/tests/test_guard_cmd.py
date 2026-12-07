@@ -47,6 +47,14 @@ def load(path):
 
 G = load(GUARD)
 
+# 测试必须自带"无审批"基线：把 ACTIVE_TICKET 指向隔离空 state，
+# 否则收尾期真实活动票有审批痕时，G10 拦截用例会因强推被正当放行而假红（病15 识别范围≠对象范围）。
+_ISO_HOME = tempfile.mkdtemp(prefix='guard_iso_')
+_ISO_STATE = os.path.join(_ISO_HOME, '.520_state')
+os.makedirs(_ISO_STATE, exist_ok=True)
+_ISO_ACTIVE = os.path.join(_ISO_STATE, 'active_ticket.json')   # 故意不创建 → 无审批来源
+G.check.__globals__['ACTIVE_TICKET'] = _ISO_ACTIVE
+
 # 危险命令样例在运行时拼接，避免本文件自身成为"含危险串的样本"被静态扫描误报
 NV = '--no-' + 'verify'
 
@@ -188,6 +196,7 @@ td = tempfile.mkdtemp()
 mp = os.path.join(td, 'guard_mutated.py')
 open(mp, 'w', encoding='utf-8').write(mut)
 Gm = load(mp)
+Gm.check.__globals__['ACTIVE_TICKET'] = _ISO_ACTIVE   # 元变异副本也要无审批基线，否则真实票审批让强推溜过
 # B-21/G10 独立于 RULES 表兜底强推：RULES 清空后强推仍被 G10 拦（双闸，fail-closed），
 # 旧断言「强推溜过」在此形态下必然失效——它测的 G3 仍有 G10 兜底，属正确行为。
 check('规则清空后强推仍被 G10 兜底（非假绿）', (Gm.check('git push origin main --force') or {}).get('id') == 'G10')

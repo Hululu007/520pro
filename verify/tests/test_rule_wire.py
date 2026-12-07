@@ -56,12 +56,17 @@ try:
     check('①反：删注册 → L3 ✗（证明之前没通）', r2['L3'] == '✗' and not r2['registrations'])
 
     # ② guard_cmd 通道：force push 被拦（用 --check，不真发）
+    # 必须隔离 HOME：真实 HOME 的活动票可能有审批痕（收尾期），那样强推会被正当放行——
+    # 本用例测的是「无审批时通道真拦」，不是在测「票状态」（病15：识别范围≠对象范围）。
+    ISO_HOME = os.path.join(TD, 'iso_home')
+    os.makedirs(ISO_HOME, exist_ok=True)
+    iso_env = dict(os.environ, HOME=ISO_HOME)
     p = subprocess.run([sys.executable, gc_path, '--check', 'git push origin dev --force'],
-                       capture_output=True, text=True)
-    check('②正：force push 通道 deny rc=2', p.returncode == 2 and '"rule": "G10"' in p.stdout,
+                       capture_output=True, text=True, env=iso_env)
+    check('②正：无审批时 force push 通道 deny rc=2', p.returncode == 2 and '"rule": "G10"' in p.stdout,
           'rc=%d %s' % (p.returncode, p.stdout[:120]))
     p2 = subprocess.run([sys.executable, gc_path, '--check', 'git log --oneline -1'],
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, env=iso_env)
     check('②反：普通命令放行 rc=0', p2.returncode == 0, 'rc=%d' % p2.returncode)
 
     # ③ judge_rollback 正反（隔离 tickets + cred）
