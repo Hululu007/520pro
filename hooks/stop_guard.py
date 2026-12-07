@@ -214,6 +214,32 @@ def judge_s_discipline(text):
     return False, ''
 
 
+# impl: B-20 S2   ← 施工节点必报：交付动作出现而 30 分钟内无 report 凭据 → Stop 拽回
+def judge_s_report(text):
+    """本轮出现交付动作但本地无有效 report 凭据 → 拽回一次。
+
+    判据只看本地凭据（零联网）：网络失败由 report_progress.sh 记 CANNOT，不在此拦。
+    凭据损坏/时间解析失败 → 拽回但文案写「无法判定」，不冒充「未报」（B-02 三态不折叠）。
+    """
+    ACTIONS = ('boot_snapshot.sh', 'pkg.sh', 'publish.sh', 'git push', 'git commit',
+               '刷COS', '刷 COS', '出包', '推远端', '推仓库')
+    if not any(a in (text or '') for a in ACTIONS):
+        return None
+    p = os.path.join(os.environ.get('BOOT_HOME', os.path.expanduser('~')),
+                     '.codebuddy', '.520_state', 'last_report.json')
+    if not os.path.isfile(p):
+        return 'S-12|本轮有交付动作但无任何 report 凭据 → 先跑 scripts/report_progress.sh'
+    try:
+        import json as _j, time as _t
+        at = _j.load(open(p, encoding='utf-8')).get('at', '')
+        stamp = _t.mktime(_t.strptime(at, '%Y-%m-%dT%H:%M:%SZ')) + 8 * 3600
+    except Exception:
+        return 'S-12|report 凭据损坏 → 无法判定，重报一次（不冒充未报）'
+    if _t.time() - stamp > 1800:
+        return 'S-12|最近一次 report 已超 30 分钟 → 重报后再收工'
+    return None
+
+
 # impl: B-19 X1   ← 声称复用经验但账本无 hit 记录（脚本执行事实缺失）→ Stop 拽回
 def judge_exp(text, rec_path=None):
     """B-19 经验前置闸：判「声称用了经验」有无脚本执行事实佐证。
@@ -297,6 +323,13 @@ MSG_DISCIPLINE = ('⛔ 施工纪律：上一条声称做了跨源/全量查证�
                   '若本条并非查证结论或派单正文，去掉相应断言口吻。'
                   '这条拦的是「规则写了但没进执行信号」——判的是标记在不在，不判取证真不真。')
 
+# S-12/B-20 收工闸拽回文案（单行）
+MSG_S_REPORT = ('⛔ S-12 施工节点必报：本轮有交付动作（出包/推码/刷COS/跨模型交接），'
+                '但 30 分钟内无进度上报凭据。先跑 '
+                'bash scripts/report_progress.sh <项目> <版本> <四态> <下一步> <evidence> <reporter> '
+                '再收工（status 四枚举、evidence 必填；网络失败记 CANNOT 不冒充已报）。'
+                '这条拦的是「要求别人报进度、自己却忘了报」——判的是本地凭据，零联网。')
+
 
 def main():
     ap = argparse.ArgumentParser(description='回合末拽回（Stop · B-13）')
@@ -370,9 +403,12 @@ def main():
     deny_p, _ = judge_premise(text) if (not deny and not deny_t and not deny_d) else (False, '')
     deny_s, why_s = judge_s_discipline(text) if (not deny and not deny_t
                                                 and not deny_d and not deny_p) else (False, '')
+    deny_r, why_r = judge_s_report(text) if (not deny and not deny_t and not deny_d
+                                            and not deny_p and not deny_s) else (None, '')
     deny_e, why_e = judge_exp(text) if (not deny and not deny_t
-                                       and not deny_d and not deny_p and not deny_s) else (False, '')
-    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_e):
+                                       and not deny_d and not deny_p and not deny_s
+                                       and not deny_r) else (False, '')
+    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e):
         return 0
 
     if deny:
@@ -386,6 +422,8 @@ def main():
         reason, why_log = MSG_PREMISE, '状态断言缺文件行号引证:B-06'
     elif deny_s:
         reason, why_log = MSG_DISCIPLINE, '施工纪律缺执行标记:' + why_s
+    elif deny_r:
+        reason, why_log = MSG_S_REPORT, '收工未报进度:' + why_r
     else:
         reason, why_log = MSG_EXP, '经验声称无机器记账:B-19'
     st.setdefault(sid, {})['n'] = n + 1
