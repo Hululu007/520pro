@@ -1,19 +1,13 @@
 {
   "source": "MilkCode APK (weixin.zip/Milk Code_MilkCode1.0.4.apk.1.1.1) 解出的上游运行时只读二进制实体；arm64 架构，本机 amd64 未加载执行，仅保真归档",
-  "count": 8,
-  "total_bytes": 236440579,
+  "count": 7,
+  "total_bytes": 236251679,
   "files": [
     {
       "path": "frida/frida-server-17.23.3-android-arm64",
       "bytes": 59175728,
       "sha256": "8887fb3dc84222416e2cdde706a10037c920df01d7858025168739d926c2fe17",
       "source": "assets/frida/frida-server-17.23.3-android-arm64"
-    },
-    {
-      "path": "linux-tools/arm64-v8a/cacert.pem",
-      "bytes": 188900,
-      "sha256": "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505",
-      "source": "assets/linux-tools/arm64-v8a/cacert.pem"
     },
     {
       "path": "linux-tools/arm64-v8a/curl",
@@ -51,5 +45,9 @@
       "sha256": "76555f7ca479eea6e804a89d786573b43eba934dc8630a98c23f689f234bfab1",
       "source": "assets/linux-tools/arm64-v8a/python-musl.bin"
     }
-  ]
+  ],
+  "missing": [
+    "linux-tools/arm64-v8a/cacert.pem"
+  ],
+  "missing_reason": "被 .gitignore *.pem 规则有意排除（B-05 凭证零明文判据 G5 覆盖 *.pem，公共 CA 证书亦不破例）；物理文件存在于本机但 git 不跟踪，新机 clone 后仅 7 件，故 manifest 口径对齐 git 跟踪数"
 }
