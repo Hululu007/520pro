@@ -382,7 +382,7 @@ def check_reserved_prefix(repo):
     """
     paths = [os.path.join(repo, '通用层', 'rules', 'core-8.md'),
              os.path.join(repo, 'verify', 'rule_map.json')]
-    allowed = {'B', 'M-R', 'V', 'H'}      # M4 登记的数字型前缀（H=提示区，P0-0b）
+    allowed = {'B', 'M-R', 'V', 'H', 'D'}  # M4 登记的数字型前缀（H=提示区/P0-0b；D=交付域/P0-0d，真源 protocol/DELIVERY-RULES.md:51 D-01）
     seen, bad = {}, []
     for p in paths:
         if not os.path.exists(p):
