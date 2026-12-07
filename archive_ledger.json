@@ -3679,6 +3679,28 @@
    "result": "ok",
    "event_ref": "VERSION=0.8.90 · commit 1691812；test_rule_wire 11/0；verify rc=0；wip/P0-0c dri",
    "note": "evolve-log 正门写入（v2.7.9 起自动回执）"
+  },
+  {
+   "ts": "2026-12-08T01:55:00",
+   "round": "P0-0d tag 错位留痕",
+   "artifact": "520/v0.8.90",
+   "target": "🧬 520进化论/版本演化台账",
+   "node_id": "",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "tag 520/v0.8.90 -> 395b55a ^{}=275049d 而 275049d VERSION=0.8.89；ENV_ID.head=275049d 滞后 HEAD=d94d18e",
+   "note": "0.8.90 tag 与版本错位历史留痕（不移动已推 tag）；0.8.91 起三者互指，head 由 stamp 脚本自动写"
+  },
+  {
+   "ts": "2026-12-08T01:57:22",
+   "round": "archive .p0d_deliver.md @d94d18e",
+   "artifact": ".p0d_deliver.md",
+   "target": "📦 产物归档/文档",
+   "node_id": "LF6WVRFMqGJRjheDmxJmud",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit d94d18e",
+   "note": "v0.8.91 P0-0d：版本三值+闸C拆两档+head自动写入+handoff三句+接中枢；test_handoff 18/0 反判据真红；C包注册缺失/D补报503记UNKNOWN"
   }
  ]
 }

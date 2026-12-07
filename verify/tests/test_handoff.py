@@ -118,6 +118,24 @@ def main():
     for key in ('当前主线', '版本与位置', '习惯快照指针'):
         check(f'必载段「{key}」', key in body)
 
+    # P0-0d 结构性假绿修复：旧版只核 §2「版本与位置」一处版本号，
+    # §1「当前主线」写整段过期流水账（13 处 v0.8.89）照样 16✓/0✗。
+    # 现核：§1 段内版本号必须 == VERSION（写旧即红）+ 三句（现状/下一步/卡点）齐全。
+    seg = body.split('## 1. 当前主线', 1)[1].split('\n## ', 1)[0] if '## 1. 当前主线' in body else ''
+    sver = re.search(r'VERSION=([0-9]+\.[0-9]+\.[0-9]+)', seg)
+    sgot = sver.group(1) if sver else ''
+    sfile_ver = ''
+    try:
+        sfile_ver = open(os.path.join(REPO, 'VERSION'), encoding='utf-8').read().strip().splitlines()[0]
+    except Exception:
+        pass
+    check(f'当前主线版本与 VERSION 一致（{sgot} vs {sfile_ver}）',
+          bool(sgot) and bool(sfile_ver) and sgot == sfile_ver,
+          '当前主线写旧版本：接手的人按过期口径干活（P0-0d 反判据）')
+    three = [w for w in ('现状', '下一步', '卡点') if ('**%s**' % w) in seg]
+    check('当前主线三句齐全（现状/下一步/卡点）', len(three) == 3,
+          '缺 %s：主线收不成三句（P0-0d）' % [w for w in ('现状','下一步','卡点') if w not in three])
+
     ver = ''
     try:
         ver = open(os.path.join(REPO, 'VERSION'), encoding='utf-8').read().strip().splitlines()[0]
