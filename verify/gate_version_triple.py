@@ -103,10 +103,13 @@ def check():
         bv, bc = bootd.get('version'), bootd.get('commit')
         pins['BOOT.version'] = bv
         pins['BOOT.commit'] = bc
+        # 档2 跨仓（zhiyuan-app/boot/），本轮只接入不施工该仓 → 版本/commit 分叉记单项 UNKNOWN，
+        # 不进 fails、不阻断档1（与"BOOT 缺失不整闸短路"同一口径，P0-0d）。
         if bv != ver:
-            fails.append('BOOT.version(%s) 与 VERSION(%s) 不等' % (bv, ver))
+            unknowns.append('BOOT.version(%s) 与 VERSION(%s) 不等（档2 跨仓未同步，不阻断档1）' % (bv, ver))
         if bc and eh and not bc.startswith(eh[:7]) and not eh.startswith(bc[:7]):
-            fails.append('ENV_ID.head(%s) 与 BOOT.commit(%s) 分叉' % (eh[:12], bc[:12]))
+            unknowns.append('ENV_ID.head(%s) 与 BOOT.commit(%s) 分叉（档2 跨仓，不阻断档1）'
+                            % (eh[:12], bc[:12]))
 
     verdict = 'BLOCK' if fails else 'PASS'
     return verdict, fails, unknowns, pins

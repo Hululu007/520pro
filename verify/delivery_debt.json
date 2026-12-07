@@ -7,7 +7,7 @@
   "waived_until": "豁免期限 YYYY-MM-DD，到期自动转 open"
  },
  "version": "1.0.0",
- "updated": "2026-12-07",
+ "updated": "2026-12-08",
  "thresholds": {
   "red_age_commits": 3,
   "waive_max_days": 90
