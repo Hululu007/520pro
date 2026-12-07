@@ -90,7 +90,8 @@
    },
    "impl": [
     "hooks/guard_cmd.py",
-    "secret_scan.py"
+    "secret_scan.py",
+    "hooks/next_anchor.py#import guard_cmd（check()/check_write() 调用点；L3 可达链）"
    ],
    "proven_by": {
     "cmd": "git add <凭据文件>  /  Write 到仓内 .env",
@@ -203,7 +204,8 @@
     "hooks/guard_cmd.py",
     "hooks/task_wait_guard.py",
     "hooks/agent_turns_guard.py",
-    "hooks/next_anchor.py"
+    "hooks/next_anchor.py",
+    "hooks/next_anchor.py#import guard_cmd（check()/check_write() 调用点；L3 可达链）"
    ],
    "proven_by": {
     "cmd": "python3 verify/tests/test_guard_cmd.py / test_task_wait_guard.py / agent_turns_guard.py --selftest",
@@ -296,7 +298,8 @@
    },
    "impl": [
     "hooks/guard_cmd.py",
-    "verify.sh"
+    "verify.sh",
+    "hooks/next_anchor.py#import guard_cmd（check()/check_write() 调用点；L3 可达链）"
    ],
    "proven_by": {
     "cmd": "rm -rf /tmp/gate4/tvbox-core; echo ok",
@@ -339,7 +342,8 @@
     "hooks/guard_cmd.py",
     "verify/tests/test_guard_cmd.py",
     "verify/exp_closure.py",
-    "verify/tests/test_exp_closure.py"
+    "verify/tests/test_exp_closure.py",
+    "hooks/next_anchor.py#import guard_cmd（check()/check_write() 调用点；L3 可达链）"
    ],
    "proven_by": {
     "cmd": "python3 hooks/guard_cmd.py --audit-landings; python3 verify/tests/test_guard_cmd.py; python3 verify/exp_closure.py --selftest; python3 verify/tests/test_exp_closure.py",
@@ -390,7 +394,8 @@
     "verify/gate_rollback.py",
     "verify/tests/test_rollback.py",
     "hooks/guard_cmd.py",
-    "docs/回滚矩阵.md"
+    "docs/回滚矩阵.md",
+    "hooks/next_anchor.py#import guard_cmd（check()/check_write() 调用点；L3 可达链）"
    ],
    "proven_by": {
     "cmd": "python3 verify/tests/test_rollback.py; python3 verify/gate_rollback.py P0-0; python3 hooks/guard_cmd.py --audit-landings",

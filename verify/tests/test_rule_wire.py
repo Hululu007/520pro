@@ -10,6 +10,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,16 +45,36 @@ gc_path = os.path.join(ROOT, 'hooks', 'guard_cmd.py')
 try:
     real = os.path.expanduser('~/.codebuddy/settings.json')
 
-    # ① rule_wire 正反
-    r = rw.judge(real)
-    check('①正：真实 settings L3 ✓', r['L3'] == '✓', str(r['matched']))
-    fake = json.load(open(real, encoding='utf-8'))
-    fake['hooks']['PreToolUse'] = [b for b in fake['hooks']['PreToolUse']
-                                   if 'guard_cmd' not in json.dumps(b, ensure_ascii=False)]
-    fp = os.path.join(TD, 'settings_noreg.json')
-    json.dump(fake, open(fp, 'w', encoding='utf-8'))
-    r2 = rw.judge(fp)
-    check('①反：删注册 → L3 ✗（证明之前没通）', r2['L3'] == '✗' and not r2['registrations'])
+    # ① rule_wire L3 可达性正反（A 纠正：直接注册 OR import 链调用判据函数）
+    r = rw.judge_rules(real)
+    check('①正：真实态 L3 ✓ 且假 S1=0', r['L3'] == '✓' and r['fake_s1_count'] == 0,
+          'fake=%s' % r['fake_s1'])
+    check('①正：guard_cmd 五规则经 import 链可达',
+          all(x['channel'] == 'import' and x['真跑'] == '真跑' for x in r['rows']
+              if x['rule'] in ('B-05', 'B-11', 'B-16', 'B-19', 'B-21')),
+          str([(x['rule'], x['channel']) for x in r['rows']]))
+
+    # ①反判据：把 next_anchor 两处 import/call 注释掉 → 相关规则转未跑、L3 红；恢复 → 绿
+    na_src = open(os.path.join(ROOT, 'hooks', 'next_anchor.py'), encoding='utf-8').read()
+    mut = re.sub(r'^\s*import guard_cmd\s*$', '        # import guard_cmd  [反判据注释]',
+                 na_src, flags=re.M)
+    mut = re.sub(r'^\s*_w = guard_cmd\.check_write\(fp, _content\)\s*$',
+                 '            # _w = guard_cmd.check_write(...)  [反判据注释]', mut, flags=re.M)
+    mut = re.sub(r'^\s*_hit = guard_cmd\.check\(command\)\s*$',
+                 '        # _hit = guard_cmd.check(...)  [反判据注释]', mut, flags=re.M)
+    mut_hooks = os.path.join(TD, 'hooks_mut')
+    os.makedirs(mut_hooks, exist_ok=True)
+    open(os.path.join(mut_hooks, 'next_anchor.py'), 'w', encoding='utf-8').write(mut)
+    r2 = rw.judge_rules(real, hooks_dir=mut_hooks)
+    gc_ids = [x['rule'] for x in r['rows'] if x['channel'] == 'import']
+    after = {x['rule']: x['真跑'] for x in r2['rows']}
+    check('①反：注释 next_anchor import/call → 五规则转未跑、L3 ✗',
+          r2['L3'] == '✗' and gc_ids and all(after.get(x) == '未跑' for x in gc_ids),
+          'L3=%s gc=%s fake=%s' % (r2['L3'], gc_ids, r2['fake_s1']))
+
+    # 恢复原始 hooks 目录 → 绿
+    r3 = rw.judge_rules(real)
+    check('①恢复：原始 next_anchor → L3 ✓', r3['L3'] == '✓', str(r3['fake_s1']))
 
     # ② guard_cmd 通道：force push 被拦（用 --check，不真发）
     # 必须隔离 HOME：真实 HOME 的活动票可能有审批痕（收尾期），那样强推会被正当放行——
