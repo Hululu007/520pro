@@ -957,6 +957,26 @@ else
   no "verify/ledger_laws.py 缺失（台账四律判据未装）"
 fi
 
+# ★ v4 S4-G1（2026-12-07）：经验库覆盖判据——active 卡 gate 命中/counters 对齐/停更黄/guard 可跑。
+#   判据红如实打印（暴露卡有效率低的病根），但为「提醒级 warn」不阻断提交：
+#   库的历史欠账不该让后续所有施工过不了闸；真闭环见 S6（逐卡补 symptoms 转绿）。
+echo
+echo "[经验库覆盖（v4 S4-G1：gate 命中/counters/停更/guard）]"
+if [ -f "$TARGET/verify/gate_exp_cover.py" ]; then
+  cov_out="$(python3 "$TARGET/verify/gate_exp_cover.py" 2>&1)"
+  cov_rc=$?
+  if [ "$cov_rc" -eq 2 ]; then
+    warn "经验库覆盖无法判定：$(printf '%s' "$cov_out" | head -2 | tr '\n' ' ')"
+  elif [ "$cov_rc" -eq 0 ]; then
+    ok "经验库覆盖绿：$(printf '%s' "$cov_out" | grep '✓' | head -1)"
+  else
+    warn "经验库覆盖有 $cov_rc 项红（提醒级，S6 逐卡补 symptoms 转绿）："
+    printf '%s\n' "$cov_out" | grep '  ✗ ' | head -3 | sed 's/^/     /'
+  fi
+else
+  warn "verify/gate_exp_cover.py 缺失（G1 覆盖判据未装）"
+fi
+
 # ★ v0.8.18（工程F）：扩展回归——每个都是一个"拆掉实现就翻红"的小测试
 #   不进上一节的统计口径（它们是行为判据，不是落点判据），失败单独列原因。
 echo
