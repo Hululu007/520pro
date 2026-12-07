@@ -54,3 +54,8 @@ credentials.yaml
 # 学习工坊·网盘监测本机运行时数据（含用户登记的分享链接/提取码，属私产，不随分发携带）
 通用层/skills/learn-hub/scripts/pan_monitor_targets.json
 通用层/skills/learn-hub/scripts/pan_monitor_queue.json
+
+# v1.3.1 身份认领工具包（本地安装件，协议真源在 hub，不随 520pro 仓分发）
+protocol/
+plan/
+identity/

@@ -6,19 +6,19 @@
 
 ## 1. 当前主线（三句：现状 / 下一步 / 卡点）
 
-**现状**：VERSION=0.8.91、tag `520/v0.8.91^{}`、ENV_ID.version+head 三者互指同一提交；闸C 拆两档（仓内三值必判 + BOOT_MANIFEST 缺失记单项 UNKNOWN）堵住"自废"；P0-0c 四件纠正落 commit `1691812`/`d94d18e` 并推远端 `origin/main`。
+**现状**：VERSION=0.8.92-dev（release=false，基线 tag `520/v0.8.91^{}`=5779dda，R-13 堵"tag 后未升版仍 PASS"）；统一推闸 v2 落 `~/.codebuddy/push.sh`，旧 git_push_safe/pre-push 全量 verify 退役（推闸 v2）；`bash verify.sh --summary-json` 实跑 **fails=0 / unknowns=2 / verdict=PASS**（抄自全量实数，R-14 禁手写 0✗；unknowns=印记一致无 boot_commit + 环境项，exp-cover 3 条为提醒级不计 FAILS）；P0-0c C 项 settings 入包已划掉（R-17②）；test_env_anchor 病15第19例写死静态路径改临时 fixture（R-14，判据换、env_anchor 实现未动）。
 
 **下一步**：接中枢 v1.1，写 `inbox/520/DLV-520-20261208-001`（六段+P0-0c 四件原文搬运）；P0-1 开工前先跑 `bash protocol/bin/dlv.sh enter 520 <520pro仓路径>`，首屏领先/落后两数原样抄进单第一段。
 
-**卡点**：云函数写侧 503（P0 补报 + `__probe_readonly__` 假卡作废均未成功，记 CANNOT）；包内 `settings.hooks.json` 缺 guard_cmd 两注册（grep=0，记 UNKNOWN）；hub private 仓空壳、真源在 `delivery-hub-mirror`。
+**卡点**：云函数写侧 503（P0 补报 + `__probe_readonly__` 假卡作废均未成功，记 CANNOT）；C 项 settings 入包已划掉（R-17②：本仓不做，真实落点在 zhiyuan-app）；hub 接入由 iAn 侧施工中，520 只写 `inbox/520`（钥匙待下发）。
 
 ## 2. 版本与位置
 
 - 仓库根：当前 clone 目录（用 `pwd -P` 确认，不在本文件写死绝对路径）
-- 版本：0.8.91
+- 版本：0.8.92-dev
 - 远端：核对口径是 `git rev-parse HEAD` 与 `gh api repos/tvbox342078879/520pro/commits/main --jq .sha` **两值相等**——本文件不写死 sha，因为任何一次收尾提交都会让写死值过期（写方法不过期）；`ls-remote` 常因网络抖动超时，超时记「无法判定」不算通过
-- 推送一律走 `hooks/git_push_safe.sh`，不裸 push
-- 当前主线自检口径：`bash verify.sh` 应 **0 ✗ / 0 ⚠**；`python3 verify/skill_contract_check.py --require-mirror` 应无 ✗（体积项允许 ⚠）
+- 推送一律走 `~/.codebuddy/push.sh`（推闸 v2 唯一入口；hooks/git_push_safe.sh 与 push-safe 薄壳均为转调），不裸 push
+- 当前主线自检口径：`bash verify.sh --summary-json` 的 `fails`/`unknowns` 实数抄进 §1 现状（**禁手写「应 0✗」**，R-14）；`python3 verify/skill_contract_check.py --require-mirror` 应无 ✗（体积项允许 ⚠）
 
 ## 3. 习惯快照指针（只指，不抄）
 
