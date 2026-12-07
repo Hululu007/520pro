@@ -996,6 +996,24 @@ else
   warn "verify/gate_report.py 缺失（G3 汇报闭环判据未装）"
 fi
 
+# ★ v4 S4-G2（2026-12-07）：印记一致——boot_commit 可解析/三方差黄/版本分叉红。
+echo
+echo "[印记一致（v4 S4-G2：可解析/三方差/版本分叉）]"
+if [ -f "$TARGET/verify/gate_stamp.py" ]; then
+  st_out="$(python3 "$TARGET/verify/gate_stamp.py" 2>&1)"
+  st_rc=$?
+  if [ "$st_rc" -eq 2 ]; then
+    warn "印记一致无法判定：$(printf '%s' "$st_out" | head -2 | tr '\n' ' ')"
+  elif [ "$st_rc" -eq 0 ]; then
+    ok "印记一致绿：$(printf '%s' "$st_out" | grep '✓' | head -1)"
+  else
+    warn "印记一致有红（提醒级，S3 刷包后三方差收敛）："
+    printf '%s\n' "$st_out" | grep -E '  ✗ |  ⚠ ' | head -3 | sed 's/^/     /'
+  fi
+else
+  warn "verify/gate_stamp.py 缺失（G2 印记判据未装）"
+fi
+
 # ★ v0.8.18（工程F）：扩展回归——每个都是一个"拆掉实现就翻红"的小测试
 #   不进上一节的统计口径（它们是行为判据，不是落点判据），失败单独列原因。
 echo
