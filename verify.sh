@@ -977,6 +977,25 @@ else
   warn "verify/gate_exp_cover.py 缺失（G1 覆盖判据未装）"
 fi
 
+# ★ v4 S4-G3（2026-12-07）：汇报闭环——交付会话有卡/status 四枚举/7天黄。
+#   红如实打印（暴露线上自由文本状态卡），提醒级不阻断：线上历史卡不该让施工过不了闸。
+echo
+echo "[汇报闭环（v4 S4-G3：有卡/四枚举/7天黄）]"
+if [ -f "$TARGET/verify/gate_report.py" ]; then
+  rep_out="$(python3 "$TARGET/verify/gate_report.py" 2>&1)"
+  rep_rc=$?
+  if [ "$rep_rc" -eq 2 ]; then
+    warn "汇报闭环无法判定：$(printf '%s' "$rep_out" | head -2 | tr '\n' ' ')"
+  elif [ "$rep_rc" -eq 0 ]; then
+    ok "汇报闭环绿：$(printf '%s' "$rep_out" | grep '✓' | head -1)"
+  else
+    warn "汇报闭环有红（提醒级，G4 部署 B6 后线上卡收敛为四枚举）："
+    printf '%s\n' "$rep_out" | grep -E '  ✗ |  ⚠ ' | head -3 | sed 's/^/     /'
+  fi
+else
+  warn "verify/gate_report.py 缺失（G3 汇报闭环判据未装）"
+fi
+
 # ★ v0.8.18（工程F）：扩展回归——每个都是一个"拆掉实现就翻红"的小测试
 #   不进上一节的统计口径（它们是行为判据，不是落点判据），失败单独列原因。
 echo
