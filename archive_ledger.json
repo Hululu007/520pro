@@ -3657,6 +3657,28 @@
    "result": "ok",
    "event_ref": "commit 498645a",
    "note": "D-498645a-F02 真补落库：形态+修法+实例坐标；space-hub archive 回读确认，node wgimKFHTMof1rQY9b7EABZ"
+  },
+  {
+   "ts": "2026-12-07T19:51:52",
+   "round": "archive .p0c_deliver.md @275049d",
+   "artifact": ".p0c_deliver.md",
+   "target": "📦 产物归档/文档",
+   "node_id": "BvhPPiJYCFREoDvKoRKy8Q",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 275049d",
+   "note": "v0.8.90 P0-0c 四件纠正交付报告；verify rc=0；A反判据真红；B闸C正反；D补报503记CANNOT"
+  },
+  {
+   "ts": "2026-12-07T20:05:45",
+   "round": "evolve-log 0.8.90",
+   "artifact": "版本演化台账记录 0.8.90",
+   "target": "🧬 520进化论/版本演化台账",
+   "node_id": "E0GETdD3JaFiEQg6y0MqlO",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "VERSION=0.8.90 · commit 1691812；test_rule_wire 11/0；verify rc=0；wip/P0-0c dri",
+   "note": "evolve-log 正门写入（v2.7.9 起自动回执）"
   }
  ]
 }
