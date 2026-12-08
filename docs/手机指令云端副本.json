@@ -4,10 +4,10 @@
   "space_id": "dPQlQDHy2BUBWH2Zecy8Kd",
   "title": "手机指令粘贴区（复制即用）",
   "source": "手机指令.md 粘贴区（两标记行之间，已剥 HTML 注释）",
-  "sha256": "f24567cdbdb1884ae0933493061a174cd153af2bca871fe3037c424b9ad27fc6",
-  "bytes": 8241,
-  "clauses": 31,
-  "readback_bytes": 8307,
-  "node_version": 17,
-  "synced_at": "2026-12-08T19:53:38+08:00"
+  "sha256": "3e5bef55549a6221e52e5ef7054c50beaf5fc699ced8b7407b7fb3a058355bdc",
+  "bytes": 8725,
+  "clauses": 32,
+  "readback_bytes": 8793,
+  "node_version": 18,
+  "synced_at": "2026-12-08T20:37:08+08:00"
 }
