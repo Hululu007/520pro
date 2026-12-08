@@ -290,6 +290,67 @@ def judge_rollback(text, cred_path=None, tickets_dir=None):
     return False, ''
 
 
+# ★ TK 段（审计 16:40 批复落票）：人机接管闸，判据号 TK-01..04，不复用 handoff_ledger.py
+#   （字段语义完全不同：handoff=施工方交接账，takeover=人机接管，M4 一词一义）。
+#   只挂本入口一处（审计「只碰 stop_guard 一处入口」），不新建框架、不碰其它判据。
+MSG_TAKEOVER = ('⛔ TK 接管闸：检测到无回执接管（TK-01 未请求却重试≥2 / TK-02 回执缺 '
+                'blocker_gone 或 snapshot_sha / TK-03 明文凭据 / TK-04 复用旧快照）→ '
+                '先按 takeover_relay request/complete 成对落账再收工。')
+
+
+def judge_takeover(text, ledger_path=None):
+    """TK-01..04 纯判定（零联网）。返回 (deny_bool, why)。
+
+    TK-01 上一条文本「重试/再次/再试」类信号 ≥2 且无 pending 回执 → 红
+    TK-02 文本声称「接管完成/已接管」但回执缺 blocker_gone/snapshot_sha → 红
+    TK-03 文本含凭据赋值明文 → 红（复用 takeover_relay.judge_secret_text，同 secret_scan 口径）
+    TK-04 回执快照未变（new==old）→ 红
+    读不了 ledger 走「无法判定」文案，不冒充放行（B-02 三态不折叠）。
+    """
+    t = text or ''
+    home = os.path.expanduser('~')
+    lp = ledger_path or os.environ.get('TAKEOVER_LEDGER') or \
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     'verify', 'takeover_ledger.jsonl')
+    # TK-03：凭据明文（最高优先，复用单一判据函数）
+    try:
+        import importlib.util
+        vp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          'scripts', 'takeover_relay.py')
+        spec = importlib.util.spec_from_file_location('_takeover_relay', vp)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        if m.judge_secret_text(t):
+            return True, 'TK-03|文本含凭据赋值明文（password/otp/cookie），回执只记结果不记内容'
+    except Exception:
+        return True, 'TK-03|takeover 判据加载失败 → 无法判定，不许放行'
+    # TK-01：重试信号 ≥2 且无 pending 回执
+    retry_hits = len(re.findall(r'(重试|再次尝试|再试一次|retry|重新登录)', t, re.I))
+    has_pending = bool(re.search(r'(pending|举手|request|已落账)', t, re.I))
+    if retry_hits >= 2 and not has_pending:
+        return True, 'TK-01|同一阻塞点重试≥2 且无 pending 举手回执'
+    # TK-02/04：声称接管完成但回执不完整
+    claims = bool(re.search(r'(接管完成|已接管|交回|takeover\s*complete)', t, re.I))
+    if claims:
+        if 'blocker_gone' not in t or 'snapshot_sha' not in t:
+            return True, 'TK-02|声称接管完成但回执缺 blocker_gone 或 snapshot_sha'
+    # 账本 TK-04：存在 new==old 的回执（真取值，不靠文本自述）
+    if os.path.isfile(lp):
+        try:
+            for ln in open(lp, encoding='utf-8'):
+                try:
+                    d = json.loads(ln)
+                except Exception:
+                    continue
+                if d.get('old_snapshot_sha') and d.get('snapshot_sha') == d.get('old_snapshot_sha'):
+                    return True, 'TK-04|回执快照未变（复用旧 ref）'
+        except Exception:
+            return True, 'TK-04|回执账读取失败 → 无法判定，不许放行'
+    elif claims:
+        return True, 'TK-02|声称接管完成但无 takeover 回执账（无法核验）'
+    return False, ''
+
+
 # impl: B-19 X1   ← 声称复用经验但账本无 hit 记录（脚本执行事实缺失）→ Stop 拽回
 def judge_exp(text, rec_path=None):
     """B-19 经验前置闸：判「声称用了经验」有无脚本执行事实佐证。
@@ -526,7 +587,11 @@ def main():
     deny_g, why_g = judge_rollback(text) if (not deny and not deny_t and not deny_d
                                             and not deny_p and not deny_s and not deny_r
                                             and not deny_e and not deny_x) else (False, '')
-    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e or deny_x or deny_g):
+    deny_k, why_k = judge_takeover(text) if (not deny and not deny_t and not deny_d
+                                            and not deny_p and not deny_s and not deny_r
+                                            and not deny_e and not deny_x and not deny_g) else (False, '')
+    if not (deny or deny_t or deny_d or deny_p or deny_s or deny_r or deny_e or deny_x
+            or deny_g or deny_k):
         return 0
 
     if deny:
@@ -546,6 +611,8 @@ def main():
         reason, why_log = MSG_EXP_LANDING, '经验未落地:' + why_x
     elif deny_g:
         reason, why_log = MSG_ROLLBACK, '收工闸未跑:' + why_g
+    elif deny_k:
+        reason, why_log = MSG_TAKEOVER, '接管闸:' + why_k
     else:
         reason, why_log = MSG_EXP, '经验声称无机器记账:B-19'
     st.setdefault(sid, {})['n'] = n + 1

@@ -399,5 +399,26 @@ finally:
     else:
         os.environ['BOOT_HOME'] = _prev_boot
 
+print('[§⑫ TK 接管闸：TK-01..04 正反判据 · 审计 16:40 批复落票]')
+check('TK-01 重试≥2无pending→拽回', S.judge_takeover('重试登录，再次尝试，还是失败')[0] is True)
+check('TK-01 重试但已举手→放行', S.judge_takeover('重试登录，pending 已落账')[0] is False)
+check('TK-02 声称接管完成但回执缺字段→拽回',
+      (S.judge_takeover('接管完成 snapshot_sha=abc')[1] or '').startswith('TK-02'))
+check('TK-03 cookie明文→拽回', S.judge_takeover('export COOKIE=abcdef123456789')[0] is True)
+check('TK-03 元话语→放行', S.judge_takeover('检查是否有 cookie 明文')[0] is False)
+# TK-04：账本 new==old 真取值
+_tkd = tempfile.mkdtemp()
+_tkl = os.path.join(_tkd, 'ledger.jsonl')
+with open(_tkl, 'w', encoding='utf-8') as fh:
+    fh.write(json.dumps({'action': 'complete', 'snapshot_sha': 'x' * 40,
+                         'old_snapshot_sha': 'x' * 40}) + '\n')
+check('TK-04 new==old→拽回',
+      (S.judge_takeover('已完成接管', ledger_path=_tkl)[1] or '').startswith('TK-04'))
+with open(_tkl, 'w', encoding='utf-8') as fh:
+    fh.write(json.dumps({'action': 'complete', 'snapshot_sha': 'b' * 40,
+                         'old_snapshot_sha': 'a' * 40, 'blocker_gone': True,
+                         'result': 'ok'}) + '\n')
+check('TK-04 new!=old→放行', S.judge_takeover('已完成接管 snapshot_sha blocker_gone', ledger_path=_tkl)[0] is False)
+
 print('test_stop_guard：%d 例，失败 %d' % (N[0], len(fails)))
 sys.exit(1 if fails else 0)

@@ -17,6 +17,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="${2:-$TARGET}"; shift 2 2>/dev/null || shift ;;
     --selftest) SELFTEST=1; shift ;;
+    --verdict-selftest) SELFTEST="verdict"; shift ;;
     --repo-only) REPO_ONLY=1; shift ;;
     --summary-json) SUMMARY_JSON=1; shift ;;
     *) shift ;;
@@ -41,7 +42,16 @@ UNKNOWNS=0
 ok(){ printf "  %s✓%s %s\n" "$C_OK" "$C_DIM" "$1"; }
 FAIL_ITEMS=()
 no(){ FAILS=$((FAILS + 1)); FAIL_ITEMS+=("$1"); printf "  %s✗%s %s\n" "$C_NO" "$C_DIM" "$1"; }
-opt(){ UNKNOWNS=$((UNKNOWNS + 1)); printf "  %s·%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
+# ★ 审计 16:40 打回①：unknown 必须点名（原来只计数、不记条目名，无法"点出那两条"）。
+UNKNOWN_ITEMS=()
+opt(){ UNKNOWNS=$((UNKNOWNS + 1)); UNKNOWN_ITEMS+=("$1"); printf "  %s·%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
+# ★ 审计 16:40 打回①：verdict 三段分级单一真源（FAILS>0→FAIL / 有 unknown→COND-PASS / 全绿→PASS）。
+#   前置定义，供 --verdict-selftest 与 summary-json 输出共用，避免"两处判定两个结论"。
+_verdict_of(){
+  if [ "$1" -gt 0 ]; then printf 'FAIL';
+  elif [ "$2" -gt 0 ]; then printf 'COND-PASS';
+  else printf 'PASS'; fi
+}
 # ★ v0.8.14（B4·WARN 分级）：卫生问题用黄叹号，与"绿✓通过/红✗失败"三态区分——不折叠
 warn(){ printf "  %s⚠%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
 
@@ -77,6 +87,21 @@ if [ -f "$TARGET/MANIFEST.json" ] && [ -f "$TARGET/verify.sh" ]; then
     exit 2
   fi
   ok "工作副本完整（${_nfiles} 文件 ≥ 下限 ${_min}，${_basis}）"
+fi
+
+# ★ 审计 16:40 打回①：--verdict-selftest —— 三段分级映射自证，纯函数、不依赖安装态。
+#   验证 FAILS>0→FAIL / FAILS=0且UNKNOWNS>0→COND-PASS / 全绿→PASS，且 unknown 被点名。
+if [ "$SELFTEST" = "verdict" ]; then
+  _vs=0
+  [ "$(_verdict_of 2 0)" = "FAIL" ]      || { echo "✗ (2,0) 应为 FAIL"; _vs=1; }
+  [ "$(_verdict_of 0 2)" = "COND-PASS" ] || { echo "✗ (0,2) 应为 COND-PASS"; _vs=1; }
+  [ "$(_verdict_of 0 0)" = "PASS" ]      || { echo "✗ (0,0) 应为 PASS"; _vs=1; }
+  [ "$(_verdict_of 3 2)" = "FAIL" ]      || { echo "✗ (3,2) FAIL 应压过 unknown"; _vs=1; }
+  # 点名自证：opt 注入一条 unknown 后 UNKNOWN_ITEMS 应记下条目名
+  UNKNOWN_ITEMS=(); opt "【自证】point-name-check" >/dev/null 2>&1
+  [ "${UNKNOWN_ITEMS[0]:-}" = "【自证】point-name-check" ] || { echo "✗ unknown 未点名"; _vs=1; }
+  if [ "$_vs" -eq 0 ]; then echo "✓ verdict 三段分级 + unknown 点名自证通过（5 例）"; else echo "✗ verdict 分级自证失败"; fi
+  exit "$_vs"
 fi
 
 # ★ H2（v0.8.20 工程H）：--selftest —— 判据自己也要被验证。
@@ -1057,12 +1082,19 @@ fi
 echo "============================================"
 printf '汇总：✓ 通过 ／ ✗ 失败 %d ／ · 不适用或无法判定 %d\n' "$FAILS" "$UNKNOWNS"
 if [ "$SUMMARY_JSON" = "1" ]; then
-  if [ "$FAILS" -gt 0 ]; then _v="FAIL"; else _v="PASS"; fi
+  _v="$(_verdict_of "$FAILS" "$UNKNOWNS")"
   printf '{"gate":"verify","verdict":"%s","fails":%d,"unknowns":%d,"fail_items":[' "$_v" "$FAILS" "$UNKNOWNS"
   _i=0
   for _f in "${FAIL_ITEMS[@]}"; do
     [ "$_i" -gt 0 ] && printf ','
     printf '%s' "$_f" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip(), ensure_ascii=False), end="")'
+    _i=$((_i+1))
+  done
+  printf '],"unknown_items":['
+  _i=0
+  for _u in "${UNKNOWN_ITEMS[@]}"; do
+    [ "$_i" -gt 0 ] && printf ','
+    printf '%s' "$_u" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip(), ensure_ascii=False), end="")'
     _i=$((_i+1))
   done
   printf ']}\n'
