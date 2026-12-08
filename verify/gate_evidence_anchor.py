@@ -21,9 +21,11 @@ ENTRY_RE = re.compile(
 )
 
 
-def judge_line(path, lineno):
-    """返回 (ok, reason)。三态：真绿 / 真红（悬空）/ 无法判定（读不了）。"""
-    fp = ROOT / path
+def judge_line(path, lineno, root=None):
+    """返回 (ok, reason)。三态：真绿 / 真红（悬空）/ 无法判定（读不了）。
+    root 可选：默认本仓 ROOT；plan/progress.py 复用本判据时传它自己的 repo，
+    保证「账（progress）与闸（gate）只有一个结论」——判据单一真源。"""
+    fp = pathlib.Path(root) / path if root else ROOT / path
     if not fp.is_file():
         return False, "文件不存在"
     try:
@@ -43,7 +45,7 @@ def judge_line(path, lineno):
     return True, "有内容"
 
 
-def judge_evidence(ev):
+def judge_evidence(ev, root=None):
     ev = (ev or "").strip()
     if not ev:
         return False, "无证据"
@@ -54,11 +56,11 @@ def judge_evidence(ev):
         m = re.match(r"^(.*?):([0-9]+)$", ref)
         if not m:
             return False, "file: 证据要写 路径:行号"
-        return judge_line(m.group(1), int(m.group(2)))
+        return judge_line(m.group(1), int(m.group(2)), root=root)
     if ev.startswith("commit:"):
         import subprocess
         sha = ev.split(":", 1)[1].strip()
-        rc = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", sha],
+        rc = subprocess.run(["git", "-C", str(root or ROOT), "cat-file", "-e", sha],
                             capture_output=True).returncode
         return (True, "commit 可寻址") if rc == 0 else (False, "commit 不存在")
     return False, "证据格式不认（cmd 型事后不可机检，按 WARN 不算绿）"

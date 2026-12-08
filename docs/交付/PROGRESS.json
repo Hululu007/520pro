@@ -1,14 +1,14 @@
 {
   "plan_version": "v5.2",
   "next": "P0-4",
-  "updated_at": "2026-12-08T14:06+08:00",
+  "updated_at": "2026-12-08T15:28+08:00",
   "updated_by": "",
   "items": {
     "P0-0a": {
       "status": "PASS",
-      "evidence": "file:通用层/rules/core-8.md:54",
-      "by": "520",
-      "at": "2026-12-08T05:20+08:00"
+      "evidence": "file:通用层/rules/core-8.md:53",
+      "by": "520-audit",
+      "at": "2026-12-08T15:28+08:00"
     },
     "P0-0b": {
       "status": "PASS",
@@ -18,9 +18,9 @@
     },
     "P0-0c": {
       "status": "PASS",
-      "evidence": "file:verify/gate_rollback.py:26",
-      "by": "520",
-      "at": "2026-12-08T05:20+08:00"
+      "evidence": "file:verify/gate_rollback.py:60",
+      "by": "520-audit",
+      "at": "2026-12-08T15:28+08:00"
     },
     "P0-1": {
       "status": "TODO",
@@ -126,9 +126,9 @@
     },
     "HYG-1": {
       "status": "PASS",
-      "evidence": "file:verify/tests/test_env_anchor.py:40",
-      "by": "520",
-      "at": "2026-12-08T05:20+08:00"
+      "evidence": "file:verify/tests/test_env_anchor.py:36",
+      "by": "520-audit",
+      "at": "2026-12-08T15:28+08:00"
     }
   }
 }
