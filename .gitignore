@@ -56,6 +56,14 @@ credentials.yaml
 通用层/skills/learn-hub/scripts/pan_monitor_queue.json
 
 # v1.3.1 身份认领工具包（本地安装件，协议真源在 hub，不随 520pro 仓分发）
-protocol/
-plan/
+# 2026-12-08 审计侧④：整夹忽略导致审计侧 fetch 读不到新增清单/协议，改白名单——
+# 忽略目录通配，但放行受控的 *.json（清单/身份/映射）与 *.md（协议真源）；安装件脚本仍忽略。
+protocol/*
+!protocol/*.json
+!protocol/*.md
+!protocol/bin/
+protocol/bin/*
+!protocol/bin/actor_map.json
+plan/*
+!plan/*.json
 identity/

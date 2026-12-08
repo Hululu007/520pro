@@ -3664,6 +3664,24 @@
    "closed_by": "evolve-log 0.8.92-dev @ 2026-12-08",
    "waived_until": "",
    "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-f1c73b3-F01",
+   "flow": "F01",
+   "folder": "🧬 520进化论/00-SOP",
+   "commit": "f1c73b3",
+   "commit_date": "2026-12-08",
+   "parent": "6da7613",
+   "target_version": "",
+   "title": "fix(520): P0-4提前落字(PROGRESS.next+PLAN prereq) + canon等价判据可复跑 + F02核销",
+   "expect": "可复跑流程文档（复跑命令+判据）",
+   "evidence": "Lesson 命中 ['复跑']: plan/ 被 gitignore 致审计侧 fetch 读不到 prereq（等于没落字）——git add -f 首",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-08",
+   "closed_by": "archive SOP_canon缺件期等价判据复跑_20261208.md @f1c73b3 @ 2026-12-08",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
   }
  ]
 }
