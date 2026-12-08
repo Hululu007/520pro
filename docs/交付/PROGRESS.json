@@ -1,7 +1,7 @@
 {
   "plan_version": "v5.2",
   "next": "P0-4",
-  "updated_at": "2026-12-08T13:32+08:00",
+  "updated_at": "2026-12-08T14:06+08:00",
   "updated_by": "",
   "items": {
     "P0-0a": {
@@ -35,10 +35,10 @@
       "at": ""
     },
     "P0-4": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "file:verify/gate_evidence_anchor.py:37",
+      "by": "520",
+      "at": "2026-12-08T14:06+08:00"
     },
     "P1-1": {
       "status": "TODO",

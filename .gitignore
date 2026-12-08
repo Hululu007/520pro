@@ -67,3 +67,9 @@ protocol/bin/*
 plan/*
 !plan/*.json
 identity/
+
+# ③ arm64 运行时二进制（foundry-core/capability_63）：上游只读、236MB、用户侧已有备份。
+# 这类大二进制不进版本库；已入库的用 git rm --cached 移出索引，物理文件保留（零功能损失）。
+# 历史 blob 仍留——真减体积需重写历史（不可逆），按 B-21③ 另开一票 + 审批痕 + 回滚点。
+# 精确限定到本目录，不波及其它 skills/assets；清单 runtime_assets_manifest.json 在父目录、不受影响。
+通用层/skills/foundry-core/assets/capability_63/runtime_assets/
