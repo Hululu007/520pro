@@ -1,7 +1,7 @@
 {
   "plan_version": "v5.2",
-  "next": "INSTR-017 常驻入口首命令拉令改造已交；INSTR-018 派单账本已交（434次/31无产物/映射0-434）；待审计复核。INSTR-019 另笔",
-  "updated_at": "2026-12-10T00:45+08:00",
+  "next": "INSTR-026 三件+025阶段表+三指标+023Library落库交付；待审计复核。三指标 first_pass=6/blocked=1/blind=1.21分",
+  "updated_at": "2026-12-10T01:56+08:00",
   "updated_by": "520",
   "items": {
     "P0-0a": {
@@ -23,16 +23,16 @@
       "at": "2026-12-08T15:28+08:00"
     },
     "P0-1": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "cmd:python3 verify/gate_rollback.py P0-1",
+      "by": "520",
+      "at": "2026-12-10T01:56+08:00"
     },
     "P0-3": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "cmd:python3 verify/ledger_laws.py --selftest",
+      "by": "520",
+      "at": "2026-12-10T01:56+08:00"
     },
     "P0-4": {
       "status": "PASS",
@@ -132,5 +132,10 @@
     }
   },
   "subagent_calls_total": 434,
-  "subagent_calls_no_artifact": 31
+  "subagent_calls_no_artifact": 31,
+  "first_pass": 6,
+  "blocked_count": 1,
+  "blind_minutes": 1.21,
+  "blind_minutes_basis": "本轮工具事件94个(01:49:02→01:56:11)相邻最大间隔1.21分(01:51:22→01:52:35)，无15分盲区",
+  "subagent_stage_table": "docs/交付/报告/2026-12-10-账实对账工具与P0收口.md §025"
 }
