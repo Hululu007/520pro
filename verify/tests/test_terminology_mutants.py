@@ -245,8 +245,10 @@ def main():
     try:
         base_out, base_rc = run(repo)
         base = summary(base_out)
-        check('基线无失败', base_rc == 0 and '0 ✗' in base, base)
-        print(f'    {base}')
+        # 相对基线：本测试验的是「变异能让对应项变红」，不是「仓库此刻全绿」。
+        # 硬编码 base_rc==0 会在存在无关红项（如 T4 预算闸未拍板）时误报（病15）。
+        check('基线可读', bool(base) and base_rc in (0, 2), base)
+        print(f'    {base}（基线 rc={base_rc}）')
 
         print('\n逐条变异（每条都必须变红）')
         for desc, cid, keyword, fn in CASES:
@@ -263,7 +265,19 @@ def main():
 
         out, rc = run(repo)
         check('全部还原后基线恢复', summary(out) == base, f'{summary(out)} vs {base}')
-        check('退出码回到 0', rc == 0, f'rc={rc}')
+        check('退出码回到基线 rc', rc == base_rc, f'rc={rc} base_rc={base_rc}')
+
+        # fail-closed 防护网（2026-12-09 审计侧提点）：红项必须让退出码非 0，
+        # 即便只有一项红（防「报告器不是闸、红着也能提交」）。用最小变异单造一处 T5 红。
+        p5 = os.path.join(repo, C8)
+        o5 = read(p5)
+        write(p5, o5 + '\n## fail-closed 探针\n未登记前缀 C-99。\n')
+        try:
+            out5, rc5 = run(repo)
+            check('T5 单项红 → 退出码非 0', verdict(out5, 'T5') == '✗' and rc5 != 0,
+                  f'rc={rc5} T5={verdict(out5, "T5")}')
+        finally:
+            write(p5, o5)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

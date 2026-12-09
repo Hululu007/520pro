@@ -1,5 +1,5 @@
 {
- "_doc": "520进化论·交付落库台账（archive_ledger.json，数据基座 M-R58）。每轮交付经 archive 正门落库后在此记一行回执：轮次/交付物/云端节点/索引行/时间/结果三态。verify.sh 闸判据：git log 近期版本 bump（probe-hub CHANGELOG 新条目）在本台账无对应回执行 → 红（假交付）。字段：ts(ISO时间)/round(会话轮次或commit短sha)/artifact(文件名)/category/target(云端落点)/node_id/idx_row(索引库记录id)/result(ok|failed|pending)/note。",
+ "_doc": "520进化论·交付落库台账（archive_ledger.json，数据基座 M-R58）。每轮交付经 archive 正门落库后在此记一行回执：轮次/交付物/云端节点/索引行/时间/结果五态（ok|failed|pending|exempt|incident）。verify.sh 闸判据：git log 近期版本 bump（probe-hub CHANGELOG 新条目）在本台账无对应回执行 → 红（假交付）。字段：ts(ISO时间)/round(会话轮次或commit短sha)/artifact(文件名)/category/target(云端落点)/node_id/idx_row(索引库记录id)/result(ok|failed|pending|exempt|incident)/note。result 五态语义：ok=落库成功；failed=落库失败；pending=待处置（人工销账中）；exempt=显式豁免（带到期日，到期未解转红，来源 c1489fe/v0.8.66-批2 历史债清偿 15 条死账豁免至 2026-12-15）；incident=事故定性（Git 正本误走 archive 默认清理通道、已 checkout 恢复，同轮 1 条，来源 c1489fe）。exempt/incident 非笔误，不回头改数据；当前实跑 344 条=ok325/exempt15/pending3/incident1/failed0，值与声明值域一致。",
  "_schema_version": 1,
  "entries": [
   {

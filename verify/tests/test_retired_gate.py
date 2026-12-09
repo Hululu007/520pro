@@ -50,8 +50,12 @@ def red_on(out, cid):
 try:
     # d) 正判据
     out = run_check(ROOT)
+    # 脆弱断言修正（INSTR-004 B-22 退役）：绿的本质是 0 红，不是恰好 9 项绿。
+    # 规则集增减会改变 ✓ 条数（B-22 退役后 10 ✓）；写死 '9 ✓' 会让真绿被误判红。
+    m = re.search(r'(\d+)\s*✓\s*｜\s*(\d+)\s*✗', out)
+    all_green = bool(m) and int(m.group(2)) == 0 and int(m.group(1)) >= 9
     check('d) 真源 T1/T1b/T4 全绿', not red_on(out, 'T1') and not red_on(out, 'T1b')
-          and not red_on(out, 'T4') and '9 ✓ ｜ 0 ✗' in out,
+          and not red_on(out, 'T4') and all_green,
           '\n'.join(l for l in out.splitlines() if '✗' in l))
 
     # a) 未登记跳号：删 B-18 正文行（不留墓碑、不入表）→ T1 红

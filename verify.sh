@@ -990,6 +990,30 @@ else
   no "verify/ledger_laws.py 缺失（台账四律判据未装）"
 fi
 
+# ★ INSTR-004 T-1（2026-12-09）：施工清单入口闸六判据（C1-C6）
+#   PLAN-520.json 是「要做什么」单一真源；本闸把撞号/跨文件id/plan_id/冻结例外/
+#   跳步/EXT- 六条准入规则机检化，避免清单形同建议。无法判定项（无 proposed/
+#   未冻结）单独计 ·，不冒充绿也不冒充红。
+echo
+echo "[施工清单入口闸（INSTR-004 T-1：C1不撞号/C2跨文件id/C3 plan_id/C4 authz/C5跳步/C6 EXT-）]"
+if [ -f "$TARGET/verify/plan_entry_check.py" ]; then
+  pout="$(python3 "$TARGET/verify/plan_entry_check.py" --repo "$TARGET" 2>&1)"
+  prc=$?
+  pok=$(printf '%s\n' "$pout" | grep -c '  ✓ \[' || true)
+  pno=$(printf '%s\n' "$pout" | grep -c '  ✗ \[' || true)
+  pskip=$(printf '%s\n' "$pout" | grep -c '  · \[' || true)
+  if [ "$pno" -gt 0 ] || [ "$prc" -ne 0 ]; then
+    no "施工清单入口闸 $pno 项失败——详情: python3 verify/plan_entry_check.py --repo $TARGET"
+    printf '%s\n' "$pout" | grep '  ✗ \[' | head -4 | sed 's/^/     /'
+  elif [ "$pskip" -gt 0 ]; then
+    warn "施工清单入口闸 $pok 项通过，另有 $pskip 项不适用（无 proposed/未冻结，不算通过）"
+  else
+    ok "施工清单入口闸通过（$pok 项全绿）"
+  fi
+else
+  no "verify/plan_entry_check.py 缺失（INSTR-004 T-1 入口闸未装）"
+fi
+
 # ★ v4 S4-G1（2026-12-07）：经验库覆盖判据——active 卡 gate 命中/counters 对齐/停更黄/guard 可跑。
 #   判据红如实打印（暴露卡有效率低的病根），但为「提醒级 warn」不阻断提交：
 #   库的历史欠账不该让后续所有施工过不了闸；真闭环见 S6（逐卡补 symptoms 转绿）。

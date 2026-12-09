@@ -24,7 +24,8 @@
 
 | 习惯 | 真源 |
 |---|---|
-| 十八条通用铁律 + 七条元规则 | `通用层/rules/core-8.md`（B-01…B-18 / M1–M7） |
+| 二十二条通用铁律 + 七条元规则 | `通用层/rules/core-8.md`（B-01…B-22 / M1–M7；B-17 退役墓碑占号） |
+| 判定真源（怎么判） | `通用层/rules/判定真源.md`（v1.0，与 core-8 同目录加载；§0 四问 / §1 三层 / §2 闸 / §3 钩子 / §4 三态） |
 | 规则↔验证器映射（哪条怎么查） | `verify/rule_map.json` |
 | 台账四律判据（状态/指纹/幂等/退出码） | `verify/ledger_laws.py` + `verify/tests/test_ledger_laws.py` |
 | 手机指令云端副本（nodeId/sha/条数） | `docs/手机指令云端副本.json`；写它的是 `sync_phone_directive.py`，判它的是 `verify.sh` |

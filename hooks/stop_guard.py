@@ -241,6 +241,7 @@ def judge_s_report(text):
 
 
 # impl: B-21 P0-2  ← 本轮有代码改动但未跑收工闸 gate_rollback → Stop 拽回
+# impl: B-22 S2   ← 授权不推窗口到期未推→交接摘要标红、接手拒开工（四值落点见 handoff_ledger）
 MSG_ROLLBACK = ('⛔ B-21 改动必可回退：本轮有票据在途（票 rollback 已建），但收工闸 '
                 '`python3 verify/gate_rollback.py <ticket>` 尚未跑出 PASS 凭据 → 不算完工，'
                 '先跑收工闸（无点/未演练会 BLOCK）再收工。')

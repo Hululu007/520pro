@@ -24,6 +24,9 @@
      rule_map.strength 是机器真源，两边会随扩展脱钩（实测 B-11 真源 S1、矩阵仍写 S6）。
      T7 要求：rule_map 有强度登记的规则，矩阵当前强度列至少要出现其中一档；脱钩即红。
      只认行首 `| B-` 规则行第 4 列，不扫全文（病15 精确锚定）。
+  ⑦ 多副本一致（T9，2026-12-09 增）：仓内同名 core-8.md / 施工纪律.md 的条数、末号、
+     V-xxx 集合必须与基准一致；拿旧副本判规则已实际致两次误判。判据复用
+     verify/copy_consistency_check.py（原型来自审计侧 PR#3），不另起炉灶。
 
 **故意不做的**（做不好会误报，留给人工/其他工具）：
   - 词表语义误用（M3）：需要理解上下文，关键词匹配必然误报
@@ -39,6 +42,7 @@ import os
 import re
 import sys
 import json
+import importlib.util
 
 DEFAULT_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -589,6 +593,35 @@ def check_matrix_groups(repo):
         rec('T8', '✓', f'统计分组行与真源对齐：{len(groups)} 条规则无双列、档位与 strength 一致')
 
 
+def check_copy_consistency(repo):
+    """T9（2026-12-09）：仓内同名真源副本必须一致。判据复用 copy_consistency_check.py。
+
+    不重写判据——直接 import 原型脚本 main()（独立模块），rc 语义：0 一致 / 1 漂移 / 2 无副本。
+    这样审计侧原型与本仓 T9 永远同源；原型升级只需换那一个文件。
+    """
+    import io
+    from contextlib import redirect_stdout
+    chk = os.path.join(repo, 'verify', 'copy_consistency_check.py')
+    if not os.path.exists(chk):
+        rec('T9', '·', 'copy_consistency_check.py 缺失——多副本一致性无法判定')
+        return
+    spec = importlib.util.spec_from_file_location('_copy_consistency_check', chk)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = mod.main(repo)
+    out = buf.getvalue().strip().replace('\n', ' ')
+    if rc == 1:
+        rec('T9', '✗', '多副本漂移：' + out[:200])
+    elif rc == 2:
+        rec('T9', '·', '仓内无可比对副本——无法判定：' + out[:120])
+    elif rc == 0:
+        rec('T9', '✓', '多副本一致（core-8/施工纪律各仅真源一份，无漂移）')
+    else:
+        rec('T9', '·', f'判据返回未知 rc={rc}——无法判定')
+
+
 def main(argv):
     repo = DEFAULT_REPO
     as_json = False
@@ -610,6 +643,7 @@ def main(argv):
     check_ledger_evidence(repo)
     check_matrix_strength(repo)
     check_matrix_groups(repo)
+    check_copy_consistency(repo)
     if as_json:
         print(json.dumps([{'id': c, 'level': l, 'msg': m} for c, l, m in results],
                          ensure_ascii=False, indent=2))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ledger_laws.py — 台账四律机检（旧生态 M-R75/82/86/93 → 520 判据化）
+"""ledger_laws.py — 台账五律机检（旧生态 M-R75/82/86/93 → 520 判据化 + L5 结论态）
 
 为什么要单列：这四条在旧生态是 DOC/SCAN 级"教训"，迁进 520 后若只写进 docs，
 等于写了没人读——`docs/加载机制与可靠性.md` 已实测 **docs 不参与加载**。所以这里
@@ -17,20 +17,34 @@
   L4 退出码不驻全局（M-R93）：只覆盖两种可精确判定的形态——模块级可变退出码全局、
      `sys.exit(x or 0)`。其余形态（`except SystemExit: pass`）无法与"测试用例故意
      吞码"区分，**本判据不声称覆盖**，列人工复核清单。
+  L5 结论态合法性（2026-12-09 · 账本五态）：ledger.json 的 state 五态受控
+     confirmed|refuted|dead|limited|tbd；中文别名一律红；limited/tbd 必带 due≤7天
+     且 tried≥2；tbd 恒红；dead 须有 404/410 证据。tbd 不计入通过分母。
+     `--selftest` 跑五反例 fixture（先红后绿 S-14）。
 
-用法: python3 verify/ledger_laws.py [--repo PATH]
+用法: python3 verify/ledger_laws.py [--repo PATH] [--selftest]
 退出: 0 全绿/仅有无法判定；1 有 ✗
 """
 import json
 import os
 import re
 import sys
+from datetime import date
 
 MID_STATES = {'待查', '未知', '未定', 'pending', 'unknown', '?', '', None}
 TARGETS = '能力层/tvbox/skills/probe-hub/scripts/monitor_targets.json'
 SPACE_STATE = '通用层/skills/space-hub/scripts/space_hub_state.json'
 FINGERPRINT_WARN_RATE = 0.90     # 防恶化线，非达标线
 MID_STATE_MAX_RATE = 0.50
+
+# 结论账本五态（ledger.json）——与 MID_STATES 分家，受控枚举
+CONCLUSION_STATES = {'confirmed', 'refuted', 'dead', 'limited', 'tbd'}
+TIMEBOXED = {'limited', 'tbd'}          # 限期中间态：必带 due，到期升红
+STATE_MAX_DUE = 7                       # 与 ledger.json thresholds.due_max_days 同值（双真源防漂）
+ENV_MIN_TRIES = 2                       # 与 ledger.json thresholds.env_min_tries 同值
+LEDGER = 'ledger.json'
+ALIAS_RED = {'待取证', '受限待测', 'true_pos', 'unknown-env'}  # 非五态字面，中文别名一律红
+EVIDENCE_404_410 = ('404', '410', 'evidence_404', 'evidence_410')
 
 results = []
 
@@ -193,6 +207,103 @@ def l4_exit_code(repo):
         rec('L4', '✓', '无模块级退出码全局、无 sys.exit(x or 0)（形态①②靠人工复核，本判据不声称全覆盖）')
 
 
+def _judge_conclusion(e, today):
+    """单条结论态判定：返回 (是否红, 理由)。纯函数，供 L5 与 fixture 共用。"""
+    st = e.get('state')
+    eid = e.get('id', '?')
+    # 阈值双真源防漂：thresholds 与常量同值，不同即红
+    if st not in CONCLUSION_STATES:
+        return True, f'{eid}: state={st!r} 非五态字面（含中文别名/待取证/受限待测→红）'
+    if st in ALIAS_RED:
+        return True, f'{eid}: 命中非受控别名 {st!r}'
+    if st in TIMEBOXED:
+        due = e.get('due')
+        if not due:
+            return True, f'{eid}: {st} 缺 due（受限必带 due）'
+        try:
+            dd = date.fromisoformat(due)
+        except Exception:
+            return True, f'{eid}: due={due!r} 非 ISO 日期'
+        if (dd - today).days > STATE_MAX_DUE:
+            return True, f'{eid}: due={due} 超过 STATE_MAX_DUE={STATE_MAX_DUE} 天'
+        if dd < today:
+            return True, f'{eid}: due={due} 过期未收口'
+        tried = e.get('tried') or []
+        if len(tried) < ENV_MIN_TRIES:
+            return True, f'{eid}: tried={len(tried)} < env_min_tries={ENV_MIN_TRIES}（受限没换过手段）'
+    if st == 'tbd':
+        return True, f'{eid}: tbd 恒红（可取证未取证，不计入通过分母）'
+    if st == 'dead':
+        ev = e.get('evidence') or e.get('evidence_ref') or ''
+        if not any(x in str(ev) for x in EVIDENCE_404_410):
+            return True, f'{eid}: dead 无 404/410 证据字段'
+    return False, ''
+
+
+def l5_conclusion_states(repo):
+    """L5（2026-12-09）：结论账本 state 五态合法性。
+
+    红条件：非五态字面/中文别名；TIMEBOXED(limited/tbd) 缺 due、due 超上限、
+    due 过期、tried<2；tbd 恒红；dead 无 404/410 证据。
+    tbd 恒红但不计入「通过/成功」分母（L5 单独标红，不进 L1 中间态占比）。
+    """
+    d = load(repo, LEDGER)
+    if d is None:
+        rec('L5', '·', f'{LEDGER} 不存在——结论态合法性无法判定（首交未落时正常）')
+        return
+    if d is False:
+        rec('L5', '·', f'{LEDGER} 解析失败——无法判定')
+        return
+    th = d.get('thresholds') or {}
+    if th.get('due_max_days') != STATE_MAX_DUE:
+        rec('L5', '✗', f'双真源防漂：ledger.thresholds.due_max_days={th.get("due_max_days")} '
+                       f'≠ STATE_MAX_DUE={STATE_MAX_DUE}')
+        return
+    if th.get('env_min_tries') != ENV_MIN_TRIES:
+        rec('L5', '✗', f'双真源防漂：ledger.thresholds.env_min_tries={th.get("env_min_tries")} '
+                       f'≠ ENV_MIN_TRIES={ENV_MIN_TRIES}')
+        return
+    entries = d.get('entries') or []
+    today = date.today()
+    bad = []
+    for e in entries:
+        if not isinstance(e, dict):
+            bad.append('<非对象条目>')
+            continue
+        is_bad, why = _judge_conclusion(e, today)
+        if is_bad:
+            bad.append(why)
+    if bad:
+        rec('L5', '✗', f'结论态非法 {len(bad)} 条：' + '；'.join(bad[:5]))
+    else:
+        rec('L5', '✓', f'结论态合法：{len(entries)} 条（五态受控、TIMEBOXED 带 due、tbd/dead 各自有据）')
+
+
+def selftest_conclusion():
+    """五反例 fixture：必须先红，红不了说明判据是假的（S-14 先红后绿）。"""
+    import datetime
+    fixtures = [
+        ('① limited 无 due', {'id': 'F1', 'state': 'limited'}, True),
+        ('② state=待取证（中文别名）', {'id': 'F2', 'state': '待取证'}, True),
+        ('③ tbd tried=["直连"]（tries<2）', {'id': 'F3', 'state': 'tbd', 'due': '2026-12-15', 'tried': ['直连']}, True),
+        ('④ dead 无 404/410 证据', {'id': 'F4', 'state': 'dead'}, True),
+        ('⑤ limited due=2026-12-01（过期）', {'id': 'F5', 'state': 'limited', 'due': '2026-12-01',
+                                            'tried': ['直连', '代理A']}, True),
+        ('⑥ confirmed 合法（对照绿）', {'id': 'F6', 'state': 'confirmed'}, False),
+    ]
+    today = datetime.date(2026, 12, 9)
+    ok = 0
+    print('【L5 五反例 fixture】期望前五红、末一绿（先红后绿 S-14）')
+    for name, e, want_red in fixtures:
+        red, why = _judge_conclusion(e, today)
+        good = (red == want_red)
+        ok += 1 if good else 0
+        print(f'  {"✓" if good else "✗"} {name}: {"红" if red else "绿"}'
+              + (f' — {why}' if red else ''))
+    print(f'\nfixture: {ok}/{len(fixtures)} 符合预期' + ('（先红成立）' if ok == len(fixtures) else '（判据失效）'))
+    return 0 if ok == len(fixtures) else 1
+
+
 def main():
     argv = sys.argv[1:]
     repo = '.'
@@ -200,11 +311,14 @@ def main():
         i = argv.index('--repo')
         repo = argv[i + 1] if i + 1 < len(argv) else '.'
     repo = os.path.abspath(repo)
-    print(f'【台账四律】repo={repo}')
+    if '--selftest' in argv:
+        sys.exit(selftest_conclusion())
+    print(f'【台账五律】repo={repo}')
     l1_status_terminated(repo)
     l2_fingerprint(repo)
     l3_settled_idempotent(repo)
     l4_exit_code(repo)
+    l5_conclusion_states(repo)
     ok = sum(1 for _, m, _ in results if m == '✓')
     bad = sum(1 for _, m, _ in results if m == '✗')
     skip = sum(1 for _, m, _ in results if m == '·')
