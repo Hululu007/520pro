@@ -1,8 +1,8 @@
 {
   "plan_version": "v5.2",
-  "next": "INSTR-016 取证单已交：全历史真实派单434次(纠正上轮0次假阴性)+沙箱常驻判定+冷启动PASS；待审计复核",
-  "updated_at": "2026-12-10T00:12+08:00",
-  "updated_by": "",
+  "next": "INSTR-017 常驻入口首命令拉令改造已交；INSTR-018 派单账本已交（434次/31无产物/映射0-434）；待审计复核。INSTR-019 另笔",
+  "updated_at": "2026-12-10T00:45+08:00",
+  "updated_by": "520",
   "items": {
     "P0-0a": {
       "status": "PASS",
@@ -130,5 +130,7 @@
       "by": "520-audit",
       "at": "2026-12-08T15:28+08:00"
     }
-  }
+  },
+  "subagent_calls_total": 434,
+  "subagent_calls_no_artifact": 31
 }
