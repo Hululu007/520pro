@@ -68,6 +68,10 @@ protocol/bin/*
 # 这是「脚本入库白名单」，不是审计豁免表：只放行这两个受判据约束的 py，改判据仍走 verify/tests 正反 fixture。
 !protocol/bin/dlv_attrib_gate.py
 !protocol/bin/order_probe.py
+# 076 CI-003 landing_gate 三件入库白名单（install_prepush.sh 装器 + landing_gate.py 四件事闸）
+# 同 070：脚本入库白名单，非审计豁免表；landing_gate.py 内容来自 hub main audit/，sha256 锁定不改。
+!protocol/bin/landing_gate.py
+!protocol/bin/install_prepush.sh
 plan/*
 !plan/*.json
 !plan/progress.py

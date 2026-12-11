@@ -16,5 +16,23 @@ if ! python3 "$ROOT/secret_scan.py" --strict >>"$LOG" 2>&1; then
   echo "   处置：删掉明文凭证后重新提交（确属误报再改判据）"
   exit 1
 fi
-echo "✓ pre-push 通过（密钥干净；全量自检由统一推闸推前跑一次）"
+echo "✓ pre-push 密钥扫描通过，继续 CI-003"
+
+# >>> CI-003 landing_gate >>>
+# 交单四件事机检（单入库/commit可达/落点contains/instr_sha可达）；rc!=0 拒推
+# 接线由 protocol/bin/install_prepush.sh 幂等安装，勿手改本段
+_LG="$ROOT/protocol/bin/landing_gate.py"
+_HUB="${HUB_ROOT:-$ROOT/../delivery-hub}"
+if [ -f "$_LG" ]; then
+  echo "[pre-push] CI-003 landing_gate（--proj 520 --against origin/main）"
+  if ! python3 "$_LG" --proj 520 --against origin/main \
+        --hub "$_HUB" --landing-repo "$ROOT" \
+        --check-repo "$ROOT" --check-repo "$_HUB"; then
+    echo "✗ 推送被拒：CI-003 交单四件事机检未过（BLOCK rc=2）"
+    exit 2
+  fi
+fi
+# <<< CI-003-LANDING-GATE <<<
+
+echo "✓ pre-push 通过（密钥干净 + CI-003 四件事机检过）"
 exit 0
