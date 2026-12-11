@@ -79,20 +79,24 @@ def main():
         r = run(d, {'FAKE_SECRET_RC': 0, 'FAKE_VERIFY_RC': 0})
         check('T4 密钥干净 + 仓库自洽 → 放行 rc=0', r.returncode == 0 and 'pre-push 通过' in r.stdout,
               f'rc={r.returncode} out={r.stdout[-120:]}')
-        # T5 密钥脏必拒
+        # T5 密钥脏必拒（兼容两版钩文案：旧钩"密钥/卫生扫描未通过" / 081审计模板"明文凭证扫描未通过"）
         r = run(d, {'FAKE_SECRET_RC': 1, 'FAKE_VERIFY_RC': 0})
-        check('T5 密钥扫描失败 → 拒 rc=1', r.returncode == 1 and '密钥/卫生扫描未通过' in r.stdout,
+        denied = ('密钥/卫生扫描未通过' in r.stdout) or ('明文凭证扫描未通过' in r.stdout)
+        check('T5 密钥扫描失败 → 拒 rc=1', r.returncode == 1 and denied,
               f'rc={r.returncode} out={r.stdout[-120:]}')
         # T6 推闸 v2：verify 已移出 pre-push，仓库自检红不应再由 pre-push 拒（它只管密钥）
         r = run(d, {'FAKE_SECRET_RC': 0, 'FAKE_VERIFY_RC': 1})
         check('T6 仓库自检红但密钥干净 → pre-push 放行（全量自检归 push.sh）',
               r.returncode == 0, f'rc={r.returncode} out={r.stdout[-120:]}')
-        # T7 元变异：把两个校验调用短路成 true，则原本必拒的输入放行——证明拒绝来自校验
+        # T7 元变异：把密钥校验调用短路成 true，则原本必拒的输入放行——证明拒绝来自校验
+        # 兼容两版钩调用点：旧钩 python3 "$ROOT/secret_scan.py" --strict / 081模板 python3 secret_scan.py --strict
         src = open(HOOK, encoding='utf-8').read()
         mut = src.replace('python3 "$ROOT/secret_scan.py" --strict', 'true')
-        check('T7 前置：变异真写进副本（密钥调用被替换）',
-              mut != src and 'python3 "$ROOT/secret_scan.py" --strict' not in mut,
-              '替换点没命中')
+        mut = mut.replace('python3 secret_scan.py --strict', 'true')
+        replaced = (mut != src
+                    and 'python3 "$ROOT/secret_scan.py" --strict' not in mut
+                    and 'python3 secret_scan.py --strict' not in mut)
+        check('T7 前置：变异真写进副本（密钥调用被替换）', replaced, '替换点没命中')
         mp = os.path.join(d, 'pre-push-mut')
         with open(mp, 'w', encoding='utf-8') as f:
             f.write(mut)
