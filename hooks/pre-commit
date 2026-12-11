@@ -63,6 +63,18 @@ python3 verify/linkage_notice.py --repo "$ROOT" >>"$LOG" 2>&1 || true
 grep -E '⚑|· 本次提交未动真源|⚠ linkage' "$LOG" | sed 's/^/   /'
 grep -q '⚑' "$LOG" && echo "  （↑ 改了真源：引用方清单见上，语义是否过期机检查不了）"
 
+echo "[pre-commit] ④b 交付单格式闸（RCA-068 CI-002 防复发：暂存含 DLV 单必过 attrib 检查）"
+DLV_STAGED="$(git diff --cached --name-only -z | tr '\0' '\n' | grep -E '^docs/交付/DLV-.*\.md$' || true)"
+if [ -n "$DLV_STAGED" ]; then
+  # shellcheck disable=SC2086
+  if ! python3 protocol/gates/dlv_attrib_gate.py $DLV_STAGED >>"$LOG" 2>&1; then
+    echo "✗ 提交被拒：交付单格式闸未通过（入池行/criteria/ts；CI-002 三次不落位防复发）"
+    grep -E 'DLV_ATTRIB|✗' "$LOG" | tail -10 | sed 's/^/   /'
+    echo "   处置：跑 python3 protocol/gates/dlv_attrib_gate.py <单文件> 看具体红项"
+    exit 1
+  fi
+fi
+
 echo "[pre-commit] ④ 仓库级自检（--repo-only：不依赖安装副本）"
 if ! bash verify.sh --repo-only --target "$ROOT" >>"$LOG" 2>&1; then
   echo "✗ 提交被拒：仓库级自检未通过"

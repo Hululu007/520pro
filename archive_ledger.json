@@ -3789,6 +3789,28 @@
    "result": "ok",
    "event_ref": "commit b5c61f7",
    "note": "逐版交付说明 b5c61f7 P1-4反例补齐+RK-002提交闸分口；经 archive 正门落库回读确认"
+  },
+  {
+   "ts": "2026-12-11T15:21:32",
+   "round": "archive 方法论_能力实现与钩子接线分离_5b0c75d.md @5b0c75d",
+   "artifact": "方法论_能力实现与钩子接线分离_5b0c75d.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "2ZnajaoU7Mayfz7DZBNRja",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 5b0c75d",
+   "note": "能力实现≠钩子接线:真源hooks/pre-commit没接--staged致COND-PASS；5b0c75d DLV-063 round2方法论沉淀"
+  },
+  {
+   "ts": "2026-12-11T16:17:33",
+   "round": "archive 方法论_取状态必核真源_RCA068.md @b231166",
+   "artifact": "方法论_取状态必核真源_RCA068.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "si75fwSyY1oTTH8IwA7GOo",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit b231166",
+   "note": "取状态必核真源:order_probe令道自检+dlv_attrib_gate格式闸;RCA-068解HALT;commit b231166 DLV-069"
   }
  ]
 }
