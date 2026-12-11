@@ -5,8 +5,9 @@
 用例：
   A summary 汇总 calls/blocked/sessions，零计数钩保留
   B coverage 识别「装了但无计数器」和「有账但零拦截」
-  C check 自洽：正常账本 ok；篡改造矛盾（blocked>calls / session汇总不符）→ 报红
-  D probe 输出 hit/via/hooks_with_ledger/registered/inconsistent
+  C check 三态（INSTR-060）：一致=CONSISTENT / 无sid差=UNVERIFIABLE(rc仍0) /
+    硬错误或「汇总>全局」=MISMATCH(rc≠0)；反判据 C5 造有 sid 数对不上仍报红
+  D probe 输出 hit/via/hooks_with_ledger/registered/check_verdict/mismatches/unverifiable
   E 隔离：改 HOOK_HEARTBEAT_STATE 到临时，不读生产账本
   F 元变异：把 coverage 的 no_counter 判据改坏 → 缺口识别失效可见（测贴着实现）
 """
@@ -70,20 +71,39 @@ with tempfile.TemporaryDirectory() as td:
     check('B3 零拦截识别', real_zero in c['never_hit'], str(c['never_hit']))
     check('B4 无计数器缺口=注册但无账', all(r not in c['with_ledger'] for r in c['no_counter']))
 
-    # C check 自洽
-    check('C1 正常账本 ok', hl.check() == [], str(hl.check()))
-    # 篡改1：blocked > calls
+    # C check 三态（INSTR-060）
+    check('C1 正常账本 CONSISTENT', hl.check()['verdict'] == 'CONSISTENT',
+          str(hl.check()['verdict']))
+    # C2 篡改 blocked > calls → 真不一致 MISMATCH
     write_ledger(st, {'bad.py': h(2, 5)})
-    p = hl.check()
-    check('C2 blocked>calls 报红', any('blocked' in x for x in p), str(p))
-    # 篡改2：session 汇总与全局不符
+    k = hl.check()
+    check('C2 blocked>calls=MISMATCH', k['verdict'] == 'MISMATCH' and 'bad.py' in k['mismatches'],
+          str(k['mismatches']))
+    # C2b 反判据 rc：MISMATCH 必须 rc≠0（CLI 子进程真跑，非 import）
+    out = subprocess.run([sys.executable, os.path.join(REPO, 'verify', 'hook_ledger.py'),
+                          '--check'], capture_output=True, text=True, env=dict(os.environ))
+    check('C2b MISMATCH rc≠0', out.returncode == 1, 'rc=%d' % out.returncode)
+    # C3 无 sid 差（全局>汇总）→ UNVERIFIABLE，不算失败，显式可数
     write_ledger(st, {'bad.py': h(4, 2, sessions={'s1': {'calls': 3, 'blocked': 1, 'missed': 0}})})
-    p = hl.check()
-    check('C3 session汇总不符报红', any('汇总' in x for x in p), str(p))
-    # 篡改3：负计数
+    k = hl.check()
+    check('C3 无sid差=UNVERIFIABLE', k['verdict'] == 'UNVERIFIABLE'
+          and k['unverifiable_count'] == 1 and 'bad.py' in k['unverifiable'], str(k['counts']))
+    # C3b rc 语义：仅 UNVERIFIABLE 仍 rc=0
+    out = subprocess.run([sys.executable, os.path.join(REPO, 'verify', 'hook_ledger.py'),
+                          '--check'], capture_output=True, text=True, env=dict(os.environ))
+    check('C3b 仅UNVERIFIABLE rc=0', out.returncode == 0, 'rc=%d' % out.returncode)
+    # C4 反判据（060④）：有 sid 但 sessions 汇总>全局（真串账）→ 必须 MISMATCH + rc≠0
+    write_ledger(st, {'bad.py': h(4, 2, sessions={'s1': {'calls': 9, 'blocked': 3, 'missed': 0}})})
+    k = hl.check()
+    check('C4 汇总>全局(有sid)=MISMATCH', k['verdict'] == 'MISMATCH' and 'bad.py' in k['mismatches'],
+          str(k['mismatches']))
+    out = subprocess.run([sys.executable, os.path.join(REPO, 'verify', 'hook_ledger.py'),
+                          '--check'], capture_output=True, text=True, env=dict(os.environ))
+    check('C4b 有sid串账 rc≠0', out.returncode == 1, 'rc=%d' % out.returncode)
+    # C5 负计数仍 MISMATCH
     write_ledger(st, {'bad.py': h(-1, 0)})
-    p = hl.check()
-    check('C4 负计数报红', any('负' in x for x in p), str(p))
+    k = hl.check()
+    check('C5 负计数=MISMATCH', k['verdict'] == 'MISMATCH', str(k['mismatches']))
 
     # D probe
     write_ledger(st, {'guard_cmd.py': h(8, 2)})
@@ -94,8 +114,10 @@ with tempfile.TemporaryDirectory() as td:
     check('D1 probe hit', j['hit'] == 2, str(j['hit']))
     check('D2 probe via', j['via'] == 'hook_heartbeat.json')
     check('D3 probe 结构', 'hooks_with_ledger' in j and 'registered' in j
-          and 'inconsistent' in j)
-    check('D4 probe 自洽', j['inconsistent'] == [])
+          and 'check_verdict' in j and 'mismatches' in j and 'unverifiable' in j)
+    check('D4 probe 三态字段', j['check_verdict'] == 'UNVERIFIABLE'
+          and j['mismatches'] == [] and j['unverifiable_count'] == 1,
+          str(j['check_verdict']))
 
     # E 隔离：换到空账本，不读生产
     st2 = os.path.join(td, 'empty.json')

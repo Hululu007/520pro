@@ -3767,6 +3767,28 @@
    "result": "ok",
    "event_ref": "commit f1c73b3",
    "note": "销 D-f1c73b3-F01：f1c73b3 Lesson 承诺的可复跑流程文档实物；复跑 python3 verify/canon_check_equiv.py rc=0"
+  },
+  {
+   "ts": "2026-12-10T16:00:51",
+   "round": "archive DLV901补正方法论_fc4db6a.md @fc4db6a",
+   "artifact": "DLV901补正方法论_fc4db6a.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "QXnMTxOKeWRaP8m1wGVGW4",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit fc4db6a",
+   "note": "DLV-901四项补正方法论 fc4db6a；commit/P025归一化/回滚点口径"
+  },
+  {
+   "ts": "2026-12-11T14:32:07",
+   "round": "archive 演进说明_b5c61f7_P1-4.md @b5c61f7",
+   "artifact": "演进说明_b5c61f7_P1-4.md",
+   "target": "🧬 520进化论/03-子项目演进",
+   "node_id": "vOlr8vbYh2pAJxugGNKipd",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit b5c61f7",
+   "note": "逐版交付说明 b5c61f7 P1-4反例补齐+RK-002提交闸分口；经 archive 正门落库回读确认"
   }
  ]
 }

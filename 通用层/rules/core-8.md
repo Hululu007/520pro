@@ -21,7 +21,7 @@ enabled: true
 - **M3 受控词表**：近义/易混概念各登记**唯一所指**，禁的是跨层误用，不是消灭词本身（例：规则层称「基座」、技能层称「基建」、平台层称「底座」，三者分层并存）。**交付动作受控词（2026-12-08 修订，作废原"必须二选一明确问、分别点头"）**
   - 推代码（默认必做，不问人）：commit/push 自己仓 `tvbox342078879/520pro` 的 main + hub `inbox/520`。未推 = 未交付（D-01）。
   - 发线上（自动，受闸）：`publish.sh` 门2（COS / GH Release / 更新清单）；须 `deliver_gate rc=0` 且 版本·清单·md5 三值一致，不符即 BLOCK，不问人。
-  - 推仓库（自动，受闸）：包/APK → WorkBuddy「资料库」→「我的资料」→「520Pro完善」夹；`parent=7VFU0secUZrWXqsCtjUgqc`、`space=dPQlQDHy2BUBWH2Zecy8Kd`，工具=宿主 `LibraryUpload`；回执必带 `node_id` + `parent_id`，缺一按未交付。不是百度网盘/bdpan/COS/GitHub；不是各仓 App 内的「云盘」「网盘转存」页；也不是豆包资料库。
+  - 推仓库（自动，受闸）：包/APK/文档 → WorkBuddy「资料库」→「我的资料」→「03-520Pro」夹（交付单进其子夹「01-交付单」）；`parent=GMeFNeBTxuo3yXwzhrnnCj`（03-520Pro）/`PCUm8Qz3jH99uXxqcn8GvP`（01-交付单）、`space=dPQlQDHy2BUBWH2Zecy8Kd`，工具=宿主 `LibraryUpload`；落库前须 `node-info` 实查 title+parent 确为本仓夹（B-06），回执必带 `node_id` + `parent_id`，缺一按未交付。不是百度网盘/bdpan/COS/GitHub；不是各仓 App 内的「云盘」「网盘转存」页；也不是豆包资料库。旧值 `7VFU0secUZrWXqsCtjUgqc` 实指 i安→APK（2026-12-11 实查纠正，作废）。
   - 「推"单字仍禁用；判据不是"人点头"，是上面三条各自过闸。
 - **M4 编号命名空间**：`B-01…B-22`（基座，末号 B-22；B-17、B-22 退役墓碑占号位，active 20 条=BUDGET）/ `V-xxx`（规则验证判据，见本文件各条尾注）/ `M-R###`（旧生态只读参照）/ `D-xx`（交付规程，外部真源 `protocol/DELIVERY-RULES.md`，只引用不定义）/ `EXC-xxx`（M7 例外登记，登记行须带日期+依据+复核日）/ `H-xx`（提示区，软提示、不进 B 预算、见文末 H 段）/ `§x`（文件内小节）/ `第 x 章`·`20.x.y`（SOP）/ `M1…M7`（本元规则），各管一段，不跨用、不重号、不跳号。退役只改状态不释放号位，登记真源 `verify/rule_retired.json`（T1b 强制墓碑↔登记一一对应）。
 - **M5 变更连带 + 机检**：改真源后同步所有指针点；项目提供口径机检脚本时，**跑通才算完成**（断链 / 词表误用 / 编号越界 / 复制条款四类须全绿）。**判法真源 `通用层/rules/判定真源.md`（v1.0，2026-12-09）与本级规则同目录、同级加载：本文件与施工纪律.md规定"判什么"（条文），判定真源规定"怎么判"（§0 四问 / §1 条文三层 / §2 闸 fail-closed / §3 钩子 fail-open / §4 三态 / §5 防假证），冲突时条文归各自真源、判法归判定真源。**

@@ -6,7 +6,7 @@
 落的真账。三个视图：
   --summary   每钩拦了几次 / 调用几次 / 零计数的钩子（装了但从没拦过）
   --coverage  已注册钩子 vs 有账钩子 → 找出「装了但无计数器」的缺口
-  --check     数据自洽（计数非负、hit 与 sessions 汇总一致、无串账）
+  --check     数据自洽三态（CONSISTENT / UNVERIFIABLE / MISMATCH，仅 MISMATCH rc≠0）
 
 诚实边界（B-02 三态）：账本只证「钩子自报拦过 N 次」，**不证拦得对**；
 「拦得对不对」仍靠各钩判据 + verify/tests。把「拦过」说成「拦对」是折叠，
@@ -71,36 +71,74 @@ def coverage():
 
 
 def check():
-    """数据自洽校验：返回问题列表（空=自洽）。"""
-    problems = []
-    hooks = hb.snapshot()
-    for name, v in hooks.items():
+    """数据自洽三态校验（INSTR-060）。
+
+    sessions 是全局计数的子集：beat() 无 sid 时只加全局、不加明细
+    （hook_heartbeat.py:94-101），故「全局>汇总」合法=部分不可核，
+    「汇总>全局」不可能=真不一致。三态：
+      CONSISTENT   完全可核且一致
+      UNVERIFIABLE 含无 sid 账（全局>汇总），显式可数但不算失败
+      MISMATCH     硬错误 / 汇总>全局 —— 唯一 rc≠0 的来源
+    返回 dict（不再返回裸列表）；rc 语义见 main()。
+    """
+    rows = []
+    for name, v in sorted(hb.snapshot().items()):
         calls = int(v.get('calls', 0))
         blocked = int(v.get('blocked', 0))
         missed = int(v.get('missed', 0))
+        # 硬错误优先判为 MISMATCH（不可因无 sid 降级）
         if calls < 0 or blocked < 0 or missed < 0:
-            problems.append('%s: 出现负计数' % name)
-        if int(v.get('blocked', 0)) > calls:
-            problems.append('%s: blocked(%d) > calls(%d)' %
-                            (name, v.get('blocked', 0), calls))
-        # hit 与 sessions 汇总一致（有会话明细时）
+            rows.append({'hook': name, 'state': 'MISMATCH',
+                         'reason': '负计数 calls=%d blocked=%d missed=%d' % (calls, blocked, missed),
+                         'call_gap': 0, 'blocked_gap': 0})
+            continue
+        if blocked > calls:
+            rows.append({'hook': name, 'state': 'MISMATCH',
+                         'reason': 'blocked(%d)>calls(%d)' % (blocked, calls),
+                         'call_gap': 0, 'blocked_gap': 0})
+            continue
         sess = v.get('sessions') or {}
         if sess:
             sb = sum(int(s.get('blocked', 0)) for s in sess.values())
             sc = sum(int(s.get('calls', 0)) for s in sess.values())
-            if sb != int(v.get('blocked', 0)):
-                problems.append('%s: sessions.blocked汇总(%d)≠全局(%d)' %
-                                (name, sb, v.get('blocked', 0)))
-            if sc != calls:
-                problems.append('%s: sessions.calls汇总(%d)≠全局(%d)' %
-                                (name, sc, calls))
-    return problems
+            cb, cc = blocked - sb, calls - sc   # 全局 - 汇总
+            if cb < 0 or cc < 0:
+                # 汇总超出全局：sessions 是全局子集，不可能 → 真不一致
+                rows.append({'hook': name, 'state': 'MISMATCH',
+                             'reason': 'sessions汇总超出全局(calls差%d blocked差%d)' % (cc, cb),
+                             'call_gap': cc, 'blocked_gap': cb})
+            elif cb > 0 or cc > 0:
+                # 全局 > 汇总：无 sid 记账，部分不可核，不算失败
+                rows.append({'hook': name, 'state': 'UNVERIFIABLE',
+                             'reason': '无sid记账(全局>汇总) calls差=%d blocked差=%d' % (cc, cb),
+                             'call_gap': cc, 'blocked_gap': cb})
+            else:
+                rows.append({'hook': name, 'state': 'CONSISTENT',
+                             'reason': '', 'call_gap': 0, 'blocked_gap': 0})
+        else:
+            # 无会话明细：有全局计数则整条不可核（无 sid 账单列），全 0 则一致
+            if calls > 0 or blocked > 0:
+                rows.append({'hook': name, 'state': 'UNVERIFIABLE',
+                             'reason': '无sid账单列(全局 calls=%d blocked=%d)' % (calls, blocked),
+                             'call_gap': calls, 'blocked_gap': blocked})
+            else:
+                rows.append({'hook': name, 'state': 'CONSISTENT',
+                             'reason': '', 'call_gap': 0, 'blocked_gap': 0})
+    counts = {s: sum(1 for r in rows if r['state'] == s)
+              for s in ('CONSISTENT', 'UNVERIFIABLE', 'MISMATCH')}
+    mismatches = [r['hook'] for r in rows if r['state'] == 'MISMATCH']
+    unverifiable = [r['hook'] for r in rows if r['state'] == 'UNVERIFIABLE']
+    verdict = ('MISMATCH' if counts['MISMATCH'] else
+               'UNVERIFIABLE' if counts['UNVERIFIABLE'] else 'CONSISTENT')
+    return {'verdict': verdict, 'counts': counts, 'rows': rows,
+            'mismatches': mismatches, 'unverifiable': unverifiable,
+            'unverifiable_count': len(unverifiable)}
 
 
 def probe():
     s = summary()
     c = coverage()
-    problems = check()
+    k = check()
     print(json.dumps({
         'probe': True,
         'via': 'hook_heartbeat.json',
@@ -108,7 +146,10 @@ def probe():
         'hooks_with_ledger': len(c['with_ledger']),
         'registered': len(c['registered']),
         'no_counter': c['no_counter'],
-        'inconsistent': problems,
+        'check_verdict': k['verdict'],
+        'mismatches': k['mismatches'],
+        'unverifiable': k['unverifiable'],
+        'unverifiable_count': k['unverifiable_count'],
     }, ensure_ascii=False))
 
 
@@ -124,9 +165,14 @@ def main():
     elif a.coverage:
         print(json.dumps(coverage(), ensure_ascii=False, indent=2))
     elif a.check:
-        p = check()
-        print(json.dumps({'ok': not p, 'problems': p}, ensure_ascii=False))
-        sys.exit(1 if p else 0)
+        k = check()
+        out = {'verdict': k['verdict'], 'counts': k['counts'],
+               'mismatches': k['mismatches'],
+               'unverifiable_count': k['unverifiable_count'],
+               'unverifiable': k['unverifiable'], 'rows': k['rows']}
+        print(json.dumps(out, ensure_ascii=False))
+        # 只有真不一致(MISMATCH)才 rc≠0；全 CONSISTENT 或仅 UNVERIFIABLE 一律 rc=0
+        sys.exit(1 if k['verdict'] == 'MISMATCH' else 0)
     elif a.probe:
         probe()
     else:

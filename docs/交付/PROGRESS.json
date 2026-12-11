@@ -59,10 +59,10 @@
       "at": "2026-12-11T03:20+08:00"
     },
     "P1-4": {
-      "status": "PASS",
-      "evidence": "DLV-520-20261211-063：P1-4a N=6 M=6 test_rule_negative.py 23/0(逐钩改坏→MISMATCH点名→复原+反反判据)；P1-4b verify/INVENTORY.md 105行四列(闸24/追踪9/探针4/测试68)全保留零删零并，删前=删后全量fails=6/unknowns=2红项不增；061/062欠账同单交(6单全FIXED hub cat-file rc=0)",
+      "status": "PARTIAL",
+      "evidence": "DLV-520-20261211-063 round=2(commit b5c61f7 520pro落仓,cat-file四件全rc=0)：P1-4a N=6 M=6 test_rule_negative.py 23/0(逐钩改坏→MISMATCH点名→复原+反反判据) PASS；P1-4b 065路线乙认欠账——INVENTORY.md 105行四列(闸24/追踪9/探针4/测试68)零删零并只交盘点、瘦身未做记 PARTIAL；061 docs/工程纪律.md §13写权归520落字grep :239 PASS；062 COMMIT-BACKFILL.md按520pro视角6单NOT_IN_REPO(cat-file rc=128) PASS(065§3纠正拿错仓)；RK-002提交闸secret_scan --staged/--strict分口+baseline行指纹38处原文不改+三条实测。全量基线已修绿(repo-only fails=0)。瘦身真删留待后续轮。",
       "by": "520",
-      "at": "2026-12-11T05:28+08:00"
+      "at": "2026-12-11T06:16+08:00"
     },
     "P2": {
       "status": "TODO",

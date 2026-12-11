@@ -7,7 +7,7 @@
   "waived_until": "豁免期限 YYYY-MM-DD，到期自动转 open"
  },
  "version": "1.0.0",
- "updated": "2026-12-09",
+ "updated": "2026-12-11",
  "thresholds": {
   "red_age_commits": 3,
   "waive_max_days": 90
@@ -3722,6 +3722,42 @@
    "note": "豁免至 2026-12-16：审计令 INSTR-004 指定交付出口为 hub inbox/520 代收（D-24.R），资料库 F02/F06 通道本轮未授权；暂缓至审计侧代收后统一按 S-19 归位，到期未落自动转 open",
    "waived_by": "agent",
    "waived_ts": "2026-12-09T21:30:10"
+  },
+  {
+   "id": "D-fc4db6a-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "fc4db6a",
+   "commit_date": "2026-12-10",
+   "parent": "a210e38",
+   "target_version": "",
+   "title": "fix(520): RV-520-002 补正 DLV-901 副本+台账+27条md5落仓",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 归一化比对需两副本补正段逐字一致（含tag演练行），差一行即FAIL",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-10",
+   "closed_by": "archive DLV901补正方法论_fc4db6a.md @fc4db6a @ 2026-12-10",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-b5c61f7-F04",
+   "flow": "F04",
+   "folder": "🧬 520进化论/03-子项目演进",
+   "commit": "b5c61f7",
+   "commit_date": "2026-12-11",
+   "parent": "31fe460",
+   "target_version": "",
+   "title": "DLV-520-20261211-063 round=2: P1-4四判据PASS + RK-002提交闸分口",
+   "expect": "演进时间线/逐版交付说明",
+   "evidence": "改动文件: CHANGELOG.md",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-11",
+   "closed_by": "archive 演进说明_b5c61f7_P1-4.md @b5c61f7 @ 2026-12-11",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
   }
  ]
 }
