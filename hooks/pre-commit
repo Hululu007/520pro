@@ -12,12 +12,12 @@ cd "$ROOT" || exit 1
 LOG="${TMPDIR:-/tmp}/_520_precommit.log"
 : >"$LOG"
 
-echo "[pre-commit] ① 密钥/卫生扫描（strict）"
-if ! python3 secret_scan.py --strict >>"$LOG" 2>&1; then
-  echo "✗ 提交被拒：密钥/卫生扫描未通过"
+echo "[pre-commit] ① 密钥/卫生扫描（staged+strict，仅本次提交文件；RK-520-20261211-002 分口）"
+if ! python3 secret_scan.py --staged --strict >>"$LOG" 2>&1; then
+  echo "✗ 提交被拒：本次暂存文件密钥/卫生扫描未通过"
   grep -E '✗|->' "$LOG" | head -6 | sed 's/^/   /'
   echo "   完整日志：$LOG"
-  echo "   处置：删掉明文密钥/个人路径后重新 add（确属误报再改判据）"
+  echo "   处置：删掉本次文件里的明文密钥/个人路径后重新 add（确属误报再改判据）"
   exit 1
 fi
 
