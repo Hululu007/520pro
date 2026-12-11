@@ -3811,6 +3811,17 @@
    "result": "ok",
    "event_ref": "commit b231166",
    "note": "取状态必核真源:order_probe令道自检+dlv_attrib_gate格式闸;RCA-068解HALT;commit b231166 DLV-069"
+  },
+  {
+   "ts": "2026-12-11T17:15:00",
+   "round": "archive 方法论_校验器版本对账_618bf10.md @618bf10",
+   "artifact": "方法论_校验器版本对账_618bf10.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "WwdtVTvBREmzfTb57If0CM",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 618bf10",
+   "note": "F02 欠账真补:校验器版本对账方法论(形态+修法+实例坐标);space-hub archive 正门落库回读确认,回执锚 commit 618bf10"
   }
  ]
 }

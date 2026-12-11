@@ -64,6 +64,10 @@ protocol/*
 !protocol/bin/
 protocol/bin/*
 !protocol/bin/actor_map.json
+# 070 交付闸两脚本入库白名单（RCA-068 CI-001/CI-002 机检落点固定 protocol/bin/，审计侧 accept 在此路径核 git ls-tree）
+# 这是「脚本入库白名单」，不是审计豁免表：只放行这两个受判据约束的 py，改判据仍走 verify/tests 正反 fixture。
+!protocol/bin/dlv_attrib_gate.py
+!protocol/bin/order_probe.py
 plan/*
 !plan/*.json
 !plan/progress.py
