@@ -385,6 +385,14 @@ if [ "$DRY" = 0 ] && [ -d "$ROOT/.git/hooks" ]; then
       echo " ⚠ 缺 $ROOT/hooks/$h——该闸未装（不静默跳过）"
     fi
   done
+  # v0.8.92：CI-003 landing_gate 装器自证——clone/reset 后跑本脚本即校验接线段在位、
+  # 安装态与源钩字节一致、gate 存在。审计侧复核只需跑 install.sh 看这一行，不再凭空判"钩子为空"。
+  # 刻意不设 core.hooksPath（会污染用户其它仓），走源钩入仓 + install 分发正门。
+  if [ -f "$ROOT/protocol/bin/install_prepush.sh" ]; then
+    bash "$ROOT/protocol/bin/install_prepush.sh" --check \
+      && echo " · CI-003 pre-push 装器自证：OK（接线在位 + 安装态一致）" \
+      || echo " ⚠ CI-003 pre-push 装器自证：FAIL（重跑 bash protocol/bin/install_prepush.sh）"
+  fi
 fi
 
 # ★ v0.8.39：锚点钩子装到用户级（PreToolUse·Bash 提示 + UserPromptSubmit 注入）。
