@@ -1,38 +1,37 @@
 #!/usr/bin/env bash
-# impl: B-05 S1   ← 防明文凭证出网（推送前最后一道本地闸）
-# 520pro · pre-push（v0.8.92 精简版）
-# ★ 全量 verify.sh --repo-only 已移出钩子，改由 ~/.codebuddy/push.sh 推前跑一次（FLOW-1：
-#   自检塞进重试循环 = 重试 N 次自检跑 N 次，是真凶）。本钩只留密钥快检。
-# ★ 铁律：本钩子只校验，绝不调 push.sh、绝不 git push（否则递归）。
+# CI-003 出厂闸（预推）· 由 hub 仓 protocol/bin/install_hooks.py 安装
+# 入库位置：<repo>/hooks/pre-push，靠 core.hooksPath 生效 —— clone 后自动可用，不会丢
+# 设计口径：本钩子只拦「不可恢复」与「会泄露」的推送，不拦常规开发推送
 set -uo pipefail
-ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-cd "$ROOT" || exit 1
-LOG="${TMPDIR:-/tmp}/_520_prepush.log"; : >"$LOG"
-echo "[pre-push] 密钥/卫生扫描（strict，防明文凭证出网 B-05）"
-if ! python3 "$ROOT/secret_scan.py" --strict >>"$LOG" 2>&1; then
-  echo "✗ 推送被拒：密钥/卫生扫描未通过"
-  grep -E '✗|->' "$LOG" | head -6 | sed 's/^/   /'
-  echo "   完整日志：$LOG"
-  echo "   处置：删掉明文凭证后重新提交（确属误报再改判据）"
-  exit 1
-fi
-echo "✓ pre-push 密钥扫描通过，继续 CI-003"
+PROJ="520"
+HUB="${ZY_HUB:-/home/user/work/hub-main}"
+AGAINST="${ZY_AGAINST:-origin/main}"
 
-# >>> CI-003 landing_gate >>>
-# 交单四件事机检（单入库/commit可达/落点contains/instr_sha可达）；rc!=0 拒推
-# 接线由 protocol/bin/install_prepush.sh 幂等安装，勿手改本段
-_LG="$ROOT/protocol/bin/landing_gate.py"
-_HUB="${HUB_ROOT:-$ROOT/../delivery-hub}"
-if [ -f "$_LG" ]; then
-  echo "[pre-push] CI-003 landing_gate（--proj 520 --against origin/main）"
-  if ! python3 "$_LG" --proj 520 --against origin/main \
-        --hub "$_HUB" --landing-repo "$ROOT" \
-        --check-repo "$ROOT" --check-repo "$_HUB"; then
-    echo "✗ 推送被拒：CI-003 交单四件事机检未过（BLOCK rc=2）"
-    exit 2
+# ① 禁非快进推 main —— force push 会抹掉别人的提交，是唯一不可恢复的操作
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_ref:-}" ] && continue
+  case "$remote_ref" in
+    refs/heads/main)
+      if [ -n "${remote_sha:-}" ] && [ "$remote_sha" != "0000000000000000000000000000000000000000" ]; then
+        if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+          echo "✗ 拒推：refs/heads/main 非快进（会抹掉已有提交）。确需强推须走人工审批。"
+          exit 1
+        fi
+      fi
+      ;;
+  esac
+done
+
+# ② 明文凭证扫描（防 token 出网）—— 仓里有 secret_scan.py 的自动接入
+if [ -f "secret_scan.py" ]; then
+  if ! python3 secret_scan.py --strict >"${TMPDIR:-/tmp}/_prepush_scan.log" 2>&1; then
+    echo "✗ 拒推：明文凭证扫描未通过"
+    grep -E '✗' "${TMPDIR:-/tmp}/_prepush_scan.log" | head -5 | sed 's/^/   /'
+    exit 1
   fi
 fi
-# <<< CI-003-LANDING-GATE <<<
 
-echo "✓ pre-push 通过（密钥干净 + CI-003 四件事机检过）"
+# ③ 交单前的必跑项只提示、不在此强制（否则与「先推后交单」的顺序打架，会误拦）
+echo "✓ pre-push 通过（$PROJ）。交单前必须跑："
+echo "   python3 $HUB/audit/landing_gate.py --proj $PROJ --against $AGAINST"
 exit 0
