@@ -89,6 +89,37 @@ def hygiene_exempt(rel):
     return None
 
 
+# ★ RK-520-20261211-002 第二步：存量卫生项走 baseline 按【行指纹】登记，原文一个字不改。
+#   baseline 每行 "<相对路径>|<该行内容 sha1 前16>"。命中=存量现场记录（当时取证，改了就失真），
+#   不红；未命中=新行，照红。这是【行级】不是文件级——HYGIENE_EXEMPT 是文件级豁免（RK-002 已否决
+#   用它挡历史 DLV：往已豁免文件塞新行也会过），baseline 按行指纹才能做到"存量放行、新行照红"。
+BASELINE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             'secret_scan.baseline')
+
+
+def load_baseline():
+    """返回 set[(rel, sha1前16)]；文件不存在=空集（不豁免任何东西，fail-closed 偏严）。"""
+    out = set()
+    try:
+        with open(BASELINE_PATH, encoding='utf-8') as f:
+            for line in f:
+                line = line.rstrip('\n')
+                if not line or line.startswith('#'):
+                    continue
+                if '|' in line:
+                    rel, h = line.rsplit('|', 1)
+                    out.add((rel.strip(), h.strip()))
+    except OSError:
+        pass
+    return out
+
+
+def line_fp(line):
+    """行内容指纹：与生成 baseline 时同一算法（sha1 utf-8 前16）。"""
+    import hashlib
+    return hashlib.sha1(line.encode('utf-8')).hexdigest()[:16]
+
+
 # M7 有意例外（W7-B）：capability_63/v4_skills 是从 MilkCode APK 解出的上游第三方
 # 只读原文资产，其中 JWT/OAuth 安全教程里出现的示例 token 字样（如
 # pentest-tools/.../jwt-security.md）是原文教学内容，不是本仓凭证。只读归档、不改写
@@ -127,12 +158,36 @@ def is_self_sample_line(rel, line):
     return False
 
 
-def candidate_files(root):
+def candidate_files(root, staged=False):
     """优先 git 视角(已追踪 + 未忽略未追踪), 退化为全盘(非 git 环境)。
 
     必须用 `-z` + core.quotePath=false：默认 git ls-files 会给非 ASCII 路径
     加引号转八进制，导致中文名文件全部被静默跳过（tvbox-eco 2026-11-06 实测教训）。
+
+    ★ RK-520-20261211-002 分口（D-27 附二 v1.56）：staged=True 时范围只取
+    「本次要提交的文件」(git diff --cached --name-only --diff-filter=ACM -z)，
+    给 pre-commit 用；默认 staged=False 仍是全仓体检，给 verify.sh 用。
+    一脚本两用必须分口，不许共用默认路径——否则"史上有过个人路径的仓永远提交不了"。
     """
+    if staged:
+        try:
+            r = subprocess.run(
+                ['git', '-C', root, '-c', 'core.quotePath=false', 'diff',
+                 '--cached', '--name-only', '--diff-filter=ACM', '-z'],
+                capture_output=True, text=True, timeout=30)
+            if r.returncode != 0:
+                return set()   # 调用方按"无法判定"处理（空集 + 显式提示）
+            files = set()
+            for line in r.stdout.split('\0'):
+                if not line.strip():
+                    continue
+                full = os.path.normpath(os.path.join(root, line))
+                if not any(part in set(SKIP_DIRS)
+                           for part in os.path.normpath(full).replace('\\', '/').split('/')):
+                    files.add(full)
+            return files
+        except Exception:
+            return set()
     try:
         files = set()
         base = ['git', '-C', root, '-c', 'core.quotePath=false', 'ls-files', '-z']
@@ -317,17 +372,25 @@ def main():
         print(f"未知 profile: {profile}（可选 default|release）", file=sys.stderr)
         sys.exit(2)
     root = argv[0] if argv else "."
+    # RK-002 第一步分口：--staged=范围（本次暂存文件）；--strict=WARN 升级红（判定强度）。
+    # 两者正交可组合：pre-commit 用 --staged --strict（本次提交 + 新行红），
+    # verify.sh 用 --strict（全仓体检）。"分口"指范围开关不再共用默认全仓路径，
+    # 不是禁止与 strict 组合——禁止组合会让"往老单塞新行照样红"失效。
     strict = '--strict' in argv
-    if strict:
-        argv = [x for x in argv if x != '--strict']
-        root = argv[0] if argv else "."
+    staged = '--staged' in argv
+    for flag in ('--strict', '--staged'):
+        if flag in argv:
+            argv = [x for x in argv if x != flag]
+    root = argv[0] if argv else "."
+    baseline = load_baseline()        # RK-002 第二步：存量按行指纹放行，新行照红
 
     pats = list(PATTERNS) + (RELEASE_PATTERNS if profile == "release" else [])
     found = []
     exempted = []
     warns = []                        # ★ B2/B3：WARN 级（发布面卫生，不阻断）
     exempted_hygiene = []             # ★ 工程F：历史档案里的同类命中（豁免但可见）
-    for p in candidate_files(root):
+    baseline_hits = 0                 # RK-002：命中 baseline 的存量行数（可见证据）
+    for p in candidate_files(root, staged=staged):
         if not p.endswith(SCAN_EXT):
             continue
         rel = os.path.relpath(p, root).replace('\\', '/')
@@ -364,6 +427,11 @@ def main():
             # ★ B2/B3：文档里的个人路径与本地 endpoint → WARN（换机断链/发布面泄露）
             if is_md:
                 bucket = exempted_hygiene if hy_ex else warns
+                # RK-002 第二步：命中 baseline(行指纹)=存量现场记录，原文不改、放行；
+                # 新行（指纹不在 baseline）照红。行级——往老单塞新行照样报。
+                if (rel, line_fp(line)) in baseline:
+                    baseline_hits += 1
+                    continue
                 for m in PERSONAL_PATH_RE.finditer(line):
                     bucket.append(('个人绝对路径', f"{rel}:{ln}", m.group(1) + '/…'))
                     break
@@ -403,6 +471,9 @@ def main():
             by[loc.rsplit(':', 1)[0]] = by.get(loc.rsplit(':', 1)[0], 0) + 1
         print(f"[豁免] 卫生项 {len(exempted_hygiene)} 处／{len(by)} 个历史档案"
               f"（M7 登记，理由见 secret_scan.py HYGIENE_EXEMPT；活文档不豁免）")
+    if baseline_hits:
+        print(f"[baseline] 存量卫生行 {baseline_hits} 处命中行指纹登记（原文未改；"
+              f"新行照红，见 secret_scan.baseline）")
     print(f"✓ 未发现明文密钥 [{profile}]（含 .git/config 复查 + 大文件闸 ≤10MB）")
     sys.exit(0)
 

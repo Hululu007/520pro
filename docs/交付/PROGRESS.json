@@ -1,7 +1,7 @@
 {
   "plan_version": "v5.2",
   "next": "DLV-520-20261210-901 四项补正已交（commit/parent错位+回滚点自指+副本归一化PASS+台账与v1.41），待审计 RV-520-20261210-002 复核收口",
-  "updated_at": "2026-12-10T15:35+08:00",
+  "updated_at": "2026-12-11T01:02+08:00",
   "updated_by": "netdisk-app-dev",
   "items": {
     "P0-0a": {
@@ -41,10 +41,10 @@
       "at": "2026-12-08T14:06+08:00"
     },
     "P1-1": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "DLV-520-20261211-058 三层齐：入口 verify/rule_wire.py:195(__main__)->:197 judge_rules 调用；分发 judge_rules 三通道 rule_wire.py:126 direct/:132 import/:139 git-hook；回执 rule_wire.py:168-173 return dict -> :172 verdict=REACHABLE -> :199-200 print+exit。HEAD 可复现+链路真跑 CLI L3=✓/REACHABLE/fake_s1=0/rows=7 rc=0，test_rule_wire.py 11 例失败 0",
+      "by": "520",
+      "at": "2026-12-11T02:12+08:00"
     },
     "P1-2": {
       "status": "TODO",
@@ -53,16 +53,16 @@
       "at": ""
     },
     "P1-3": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "DLV-520-20261211-059 收口：入口 verify/hook_ledger.py:137(__main__)->:115 main()->:124 --coverage 分发；分发 coverage():62-70（reg=:63/hooked=:64/with_ledger=:65/no_counter=:68）；回执 :69-70 return dict -> :125 print+rc。HEAD 可复现+真跑 --coverage rc=0 no_counter=['next_anchor.py']/never_hit=[]/互斥实测交集空并集=registered；test_hook_ledger.py 19/0 含 F2 元变异。缺口可算/可回显/有落点/与hooked互斥。",
+      "by": "520",
+      "at": "2026-12-11T03:20+08:00"
     },
     "P1-4": {
-      "status": "TODO",
-      "evidence": "",
-      "by": "",
-      "at": ""
+      "status": "PASS",
+      "evidence": "DLV-520-20261211-063：P1-4a N=6 M=6 test_rule_negative.py 23/0(逐钩改坏→MISMATCH点名→复原+反反判据)；P1-4b verify/INVENTORY.md 105行四列(闸24/追踪9/探针4/测试68)全保留零删零并，删前=删后全量fails=6/unknowns=2红项不增；061/062欠账同单交(6单全FIXED hub cat-file rc=0)",
+      "by": "520",
+      "at": "2026-12-11T05:28+08:00"
     },
     "P2": {
       "status": "TODO",
@@ -144,5 +144,57 @@
   "blocked_count": 1,
   "blind_minutes": 1.21,
   "blind_minutes_basis": "本轮工具事件94个(01:49:02→01:56:11)相邻最大间隔1.21分(01:51:22→01:52:35)，无15分盲区",
-  "subagent_stage_table": "docs/交付/报告/2026-12-10-账实对账工具与P0收口.md §025"
+  "subagent_stage_table": "docs/交付/报告/2026-12-10-账实对账工具与P0收口.md §025",
+  "deliveries": [
+    {
+      "dlv_id": "DLV-520-20261210-043",
+      "type": "FT",
+      "phase": "v1.54五刀测评",
+      "verdict": "PARTIAL",
+      "commit": "f658dbe",
+      "responds_to": "INSTR-520-20261210-041/042/043",
+      "updated_at": "2026-12-10T21:47+08:00",
+      "next": "待审计侧升级云端manifest到v1.54(semver+blob)后复跑join真路径;丙OK4a机制已临时包验证,真路径UNKNOWN"
+    },
+    {
+      "dlv_id": "DLV-520-20261210-044",
+      "type": "FT",
+      "phase": "v1.55复测+开工包验收",
+      "verdict": "PARTIAL",
+      "commit": "1d0faf3",
+      "responds_to": "INSTR-520-20261210-044/045",
+      "updated_at": "2026-12-10T22:38+08:00",
+      "next": "待审计侧复核;044-1 join端到端网络timeout待稳定网络收口;钥匙格式t-520-10字节请更正令文"
+    },
+    {
+      "dlv_id": "DLV-520-20261210-049",
+      "type": "ONBOARD",
+      "phase": "enroll身份认领一条命令化+三段验证",
+      "verdict": "PARTIAL",
+      "commit": "PENDING(precommit:历史037/043/044个人路径阻塞,未绕闸)",
+      "responds_to": "用户令2026-12-10「两个阻塞已解,照原样跑」",
+      "updated_at": "2026-12-10T23:30+08:00",
+      "next": "用户侧真开新会话确认🪪520pro-main;容器根/workspace串netdisk-app-dev待修;提交闸待历史单卫生处置"
+    },
+    {
+      "dlv_id": "DLV-520-20261211-052",
+      "type": "FT",
+      "phase": "049/051合并交付(board-run+偏差列+probe自证)+052根因核验",
+      "verdict": "PARTIAL",
+      "commit": "PENDING",
+      "responds_to": "INSTR-520-20261211-052(合并049/051)",
+      "updated_at": "2026-12-11T00:22+08:00",
+      "next": "用户侧真开新会话确认🪪;令052 B+C修复未装本机用户级hook待定方案A/安装;令046/048未覆盖;两缺口备案"
+    },
+    {
+      "dlv_id": "DLV-520-20261211-053",
+      "type": "FT",
+      "phase": "回归主线：P1-1恢复开工+本版剩余清单+装钩HOOK OK+容器根残留ls",
+      "verdict": "PARTIAL",
+      "commit": "PENDING",
+      "responds_to": "INSTR-520-20261211-053(回归主线P1-1)+用户令2026-12-11「开工」",
+      "updated_at": "2026-12-11T00:42+08:00",
+      "next": "P1-1三层可达性检查待完成;真开新会话确认🪪;预计完成日待审计侧定"
+    }
+  ]
 }
