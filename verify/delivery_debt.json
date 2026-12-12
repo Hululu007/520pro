@@ -3940,6 +3940,24 @@
    "note": "机器核销：ledger 回执已现"
   },
   {
+   "id": "D-4395899-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "4395899",
+   "commit_date": "2026-12-12",
+   "parent": "4d54443",
+   "target_version": "",
+   "title": "Docs: 097/098 回填推送与归档落点 + handoff 切完成态",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 交付落点必须回填进单（远端 sha + node），否则下一轮接手只能靠猜；推送中断先查 push-last.log 再动",
+   "status": "open",
+   "age_commits": 0,
+   "first_seen": "2026-12-12",
+   "closed_by": "",
+   "waived_until": "",
+   "note": ""
+  },
+  {
    "id": "D-4bc6afc-F02",
    "flow": "F02",
    "folder": "🧬 520进化论/01-方法论",

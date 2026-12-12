@@ -4141,6 +4141,17 @@
    "result": "ok",
    "event_ref": "commit 4d54443",
    "note": "按权威清单核对：16 份逐份说明/豁免21/D-29 已完成；口径差5份待裁"
+  },
+  {
+   "ts": "2026-12-12T22:29:31",
+   "round": "archive method-4395899.md @4395899",
+   "artifact": "method-4395899.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "s1TDkXRq3a0yuUdoY3klP8",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 4395899",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
   }
  ]
 }
