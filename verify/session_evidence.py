@@ -24,9 +24,13 @@
 import json
 import os
 import re
+import time
 
 MAX_HITS = 3                       # 最多注入 3 条证据
 SUMMARY_LEN = 200                  # 单条摘要截断长度（超长行含工具输出）
+MAX_LINE_CHARS = 262144            # 单行上限 256KB：超长 transcript 行不解析（防 OOM）
+MAX_KEEP_HITS = 256                # 扫描期保留的候选上限（超出即裁剪，内存有界）
+SCAN_TIMEOUT_SEC = 10              # 扫描墙钟上限（2.3GB 会话实测需数秒，留余量）
 
 # 查类指令信号：命中才触发会话检索（动词，作信号不作检索词）
 QUERY_SIGNAL = re.compile(
@@ -145,45 +149,65 @@ def scan_session(path, keywords, max_hits=MAX_HITS, prefer='recent'):
     if not safe:
         return []
     pattern = '|'.join(safe)
+    # 流式读（INSTR-096 顺带治好）：旧实现 subprocess.run(capture_output=True) 把 grep
+    # 全量命中一次性读进内存——本会话 jsonl 2.3GB/16k 命中行时直接 OOM 被杀（rc=137，
+    # next_anchor 整个 hook 静默死）。改为 Popen 逐行：内存只随「保留的命中条数」增长，
+    # 单行超长（transcript 工具输出）跳过不解析，命中集超过上限先裁剪。
+    hits = []
+    t0 = time.monotonic()
     try:
-        r = subprocess.run(
+        proc = subprocess.Popen(
             ['grep', '-n', '-E', pattern, path],   # 全量，不加 -m（真出处可能在很后面）
-            capture_output=True, text=True, timeout=10,
-            errors='replace')
-        raw_lines = r.stdout.splitlines()
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, errors='replace', bufsize=1)
     except Exception:
         return []
-    if not raw_lines:
-        return []
-
-    hits = []
-    for raw in raw_lines:
-        if ':' not in raw:
-            continue
-        lineno_s, _, body = raw.partition(':')
-        if not lineno_s.isdigit():
-            continue
+    try:
+        for raw in proc.stdout:
+            if time.monotonic() - t0 > SCAN_TIMEOUT_SEC:
+                break
+            if len(raw) > MAX_LINE_CHARS:          # 超长行（整段工具输出）不解析，防 OOM
+                continue
+            raw = raw.rstrip('\n')
+            if ':' not in raw:
+                continue
+            lineno_s, _, body = raw.partition(':')
+            if not lineno_s.isdigit():
+                continue
+            try:
+                obj = json.loads(body)
+            except Exception:
+                continue
+            content = _content_of(obj)
+            if not content or SELF_REF.search(content):
+                continue
+            low = content.lower()
+            matched = [k for k in kws if (k.lower() if k.isascii() else k) in low]
+            if not matched:
+                continue
+            # 打分：强词命中权 3，其余按词长；共现越多分越高
+            score = sum((3 if HIGH_SIG.search(k) else 1) * min(len(k), 4)
+                        for k in matched)
+            ts = str(obj.get('timestamp', ''))[:13]
+            summary = content.replace('\n', ' ')[:SUMMARY_LEN]
+            if len(content) > SUMMARY_LEN:
+                summary += '…'
+            hits.append({'line': int(lineno_s), 'ts': ts,
+                         'role': obj.get('role', ''), 'summary': summary,
+                         'score': score})
+            if len(hits) > MAX_KEEP_HITS:          # 有界：只留当前最优的 64 条
+                hits.sort(key=lambda h: (-h['score'],
+                                         -h['line'] if prefer == 'recent' else h['line']))
+                del hits[64:]
+    finally:
         try:
-            obj = json.loads(body)
+            proc.kill()
         except Exception:
-            continue
-        content = _content_of(obj)
-        if not content or SELF_REF.search(content):
-            continue
-        low = content.lower()
-        matched = [k for k in kws if (k.lower() if k.isascii() else k) in low]
-        if not matched:
-            continue
-        # 打分：强词命中权 3，其余按词长；共现越多分越高
-        score = sum((3 if HIGH_SIG.search(k) else 1) * min(len(k), 4)
-                    for k in matched)
-        ts = str(obj.get('timestamp', ''))[:13]
-        summary = content.replace('\n', ' ')[:SUMMARY_LEN]
-        if len(content) > SUMMARY_LEN:
-            summary += '…'
-        hits.append({'line': int(lineno_s), 'ts': ts,
-                     'role': obj.get('role', ''), 'summary': summary,
-                     'score': score})
+            pass
+        try:
+            proc.wait(timeout=2)
+        except Exception:
+            pass
 
     # 分数降序；同分按行号（recent 取大/靠后，first 取小/靠前）
     hits.sort(key=lambda h: (-h['score'], -h['line'] if prefer == 'recent' else h['line']))

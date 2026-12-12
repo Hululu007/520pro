@@ -3886,6 +3886,24 @@
    "note": "机器核销：ledger 回执已现"
   },
   {
+   "id": "D-29680d9-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "29680d9",
+   "commit_date": "2026-12-12",
+   "parent": "a57674c",
+   "target_version": "",
+   "title": "Feat: 095 溯源三件（8 张经验卡 + 六字段草案 + 72 文件格式清单）",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 令文给的 S 档路径要实查——S228 实际在 probe-hub/docs/ 不在 references/",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-12",
+   "closed_by": "archive method-095.md @29680d9 @ 2026-12-12",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
    "id": "D-3605e0a-F02",
    "flow": "F02",
    "folder": "🧬 520进化论/01-方法论",

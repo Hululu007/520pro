@@ -56,7 +56,7 @@
     {
       "id": "BL-006",
       "name": "审计侧 frida-server 实体缺件",
-      "match": "frida-server 实体",
+      "match": "frida-server-17.23.3-android-arm64",
       "kind": "env",
       "owner": "环境",
       "due": "2026-12-31",

@@ -11,7 +11,7 @@
 反判据：删一张 active 卡的 symptoms → ①红；updated 改 60 天前 → ③黄。
 退出码：0=全绿（黄不阻断但打印）；1=有红；2=无法判定（输入不可读）。
 """
-import json, os, sys, datetime
+import json, os, sys, re, datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MP = os.path.join(ROOT, 'verify', '病号映射表.json')
@@ -34,11 +34,21 @@ def check(mp=None, today=None):
     diseases = d.get('diseases') or []
     active = [x for x in diseases if x.get('status') == 'active']
 
-    # ① active 卡 symptoms 必须非空且 gate 命中
+    # 注入类卡（INSTR-096 §1.1）：显式声明 gate_applicable=false 的卡由 next_anchor 每轮
+    # 提示注入，无脚本闸可跑、无已验证症状可命中——单列「不适用」打印，不折叠成绿也不算红。
+    # 但豁免必须带 gate_exempt_reason（只认显式字段，不许靠「缺 symptoms 就跳过」洗绿）。
+    exempt = [x for x in active if x.get('gate_applicable') is False]
+    applicable = [x for x in active if x.get('gate_applicable') is not False]
+    for x in exempt:
+        if not str(x.get('gate_exempt_reason') or '').strip():
+            reds.append('%s 声明 gate_applicable=false 但缺 gate_exempt_reason（不适用须写明理由）'
+                        % x.get('id'))
+
+    # ① applicable 卡 symptoms 必须非空且 gate 命中
     try:
         import exp_probe
         gate_ok = True
-        for x in active:
+        for x in applicable:
             syms = x.get('symptoms') or []
             if not syms:
                 reds.append('%s 无 symptoms（卡空转，gate 不可能命中）' % x.get('id'))
@@ -65,31 +75,34 @@ def check(mp=None, today=None):
     except Exception:
         pass
 
-    # ④ active 卡 guard 判据可跑比例
+    # ④ applicable 卡 guard 判据可跑比例（不适用卡无脚本闸，不计入分母）
     runnable = 0
-    for x in active:
+    for x in applicable:
         g = x.get('guard') or ''
         if not g or '待补' in g:
             continue
-        # guard 描述里带文件名且文件存在 → 判可跑
-        toks = [t for t in g.replace('，', ' ').replace('、', ' ').split() if t.endswith('.py')]
+        # guard 描述里带 .py 文件路径且文件存在 → 判可跑（regex 截取，兼容「xxx.py（14例）」后缀）
+        toks = re.findall(r'[\w./\-]+\.py', g)
         def _exists(t):
             # guard 里的路径可能是 verify/xxx.py 或裸 xxx.py，两种都认
             return (os.path.isfile(os.path.join(ROOT, t))
                     or os.path.isfile(os.path.join(ROOT, 'verify', t)))
         if any(_exists(t) for t in toks):
             runnable += 1
-    ratio = (runnable / len(active)) if active else 1.0
+    ratio = (runnable / len(applicable)) if applicable else 1.0
     if ratio < 1.0:
-        reds.append('active 卡 guard 可跑比例 %d/%d < 100%%' % (runnable, len(active)))
+        reds.append('applicable 卡 guard 可跑比例 %d/%d < 100%%' % (runnable, len(applicable)))
 
     for r in reds:
         print('  ✗ [exp-cover] ' + r)
     for y in yellows:
         print('  ⚠ [exp-cover] ' + y)
+    if exempt:
+        print('  · [exp-cover] 不适用 %d 张（gate_applicable=false，注入类由 next_anchor 提示注入）：%s'
+              % (len(exempt), '、'.join(str(x.get('id')) for x in exempt)))
     if not reds:
-        print('  ✓ [exp-cover] active %d 张全覆盖 / counters 对齐 / guard 全可跑%s'
-              % (len(active), ('（' + yellows[0] + '）') if yellows else ''))
+        print('  ✓ [exp-cover] applicable %d 张全覆盖 / counters 对齐 / guard 全可跑%s'
+              % (len(applicable), ('（' + yellows[0] + '）') if yellows else ''))
     return 1 if reds else 0
 
 

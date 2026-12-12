@@ -57,7 +57,7 @@ import json as _j, subprocess as _sp
 
 def hook_ctx(prompt):
     payload = _j.dumps({'hook_event_name': 'UserPromptSubmit', 'prompt': prompt,
-                        'cwd': os.path.dirname(ROOT)}, ensure_ascii=False)
+                        'cwd': ROOT}, ensure_ascii=False)
     try:
         p = _sp.run([sys.executable, ENGINE], input=payload, text=True,
                     capture_output=True, timeout=30)

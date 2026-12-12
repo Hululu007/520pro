@@ -18,7 +18,10 @@
    "name": "检查器自指",
    "fix": "计数与匹配必须排除自身，先跑零违例基线",
    "destination": "闸化",
-   "guard": "gate_scan 零违例基线",
+   "guard": "verify/gate_scan.py 零违例基线",
+   "symptoms": [
+    "判据假注册表经 sys.modules 缓存读真模块，计数与匹配把自己算进去致假绿/假红"
+   ],
    "tags": [
     "判据",
     "报数"
@@ -31,6 +34,8 @@
    "fix": "数字必须可复算：给来源文件/命令，否则标无法判定",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "报数",
     "结论"
@@ -43,6 +48,8 @@
    "fix": "查不到≠没有：至少双通道穷尽再下不存在结论",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "结论"
    ],
@@ -54,6 +61,8 @@
    "fix": "证据是概率则结论带不确定度，三态不折叠",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "结论"
    ],
@@ -101,6 +110,8 @@
    "fix": "验到语义末端：钩子须真回合验证，通道须末端打样",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "钩子",
     "判据"
@@ -113,6 +124,8 @@
    "fix": "新建先扫真实取值再定枚举与字段类型",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "建库"
    ],
@@ -123,7 +136,7 @@
    "name": "判据识别范围≠对象范围",
    "fix": "只认整行注释/精确锚点，单测覆盖五种后接形态",
    "destination": "闸化",
-   "guard": "guard_cmd G4/G5 回归用例",
+   "guard": "verify/tests/test_guard_cmd.py G4/G5 回归用例",
    "tags": [
     "判据",
     "钩子"
@@ -137,9 +150,10 @@
     "registered": "2026-11-15"
    },
    "symptoms": [
+    "G7 正则按文本词匹配 sleep 误拦 echo sleep 240，识别范围（整条文本）宽于对象范围（命令起始位）",
     "G3"
    ],
-   "seen": 235
+   "seen": 267
   },
   {
    "id": "方向1",
@@ -147,6 +161,8 @@
    "fix": "开工先看形态先例（如本地包 vs 远程配置），方向确认再动手",
    "destination": "注入",
    "guard": "",
+   "gate_applicable": false,
+   "gate_exempt_reason": "注入类（destination=注入）：由 hooks/next_anchor.py 每轮提示注入，无可执行脚本闸、无已验证症状可命中，故不适用经验闸（INSTR-096 §1.1 判不适用）；见 docs/通病台账.md 本病号段",
    "tags": [
     "结论",
     "判据"
