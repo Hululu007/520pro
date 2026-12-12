@@ -4119,6 +4119,28 @@
    "result": "ok",
    "event_ref": "commit 426555a",
    "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T22:25:54",
+   "round": "archive DLV-520-20261213-097.md @4d54443",
+   "artifact": "DLV-520-20261213-097.md",
+   "target": "03-520Pro/01-交付单",
+   "node_id": "VV0oS8r4jkNZIpXSzaK6Lj",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 4d54443",
+   "note": "097 清单机器重做+D-29+豁免21（§3.1 已被 098 撤回，清单降级为证据）"
+  },
+  {
+   "ts": "2026-12-12T22:26:01",
+   "round": "archive DLV-520-20261213-098.md @4d54443",
+   "artifact": "DLV-520-20261213-098.md",
+   "target": "03-520Pro/01-交付单",
+   "node_id": "AaJKDwDgq9Yh0vZnKGGXap",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 4d54443",
+   "note": "按权威清单核对：16 份逐份说明/豁免21/D-29 已完成；口径差5份待裁"
   }
  ]
 }

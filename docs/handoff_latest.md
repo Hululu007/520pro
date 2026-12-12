@@ -10,7 +10,7 @@
 
 097 完成（INSTR-520-20261213-097）：①清单改**机器生成**——`scripts/audit_delivery_headers.py` 只扫 `git ls-tree -r --name-only <rev> -- docs/交付/`，双断言（计数不等 exit 4、逐行 `cat-file -e` 不过 exit 3）+ `--selftest` 真文件过/假路拒，74=74；②草案全文 `D-24`→`D-29`（D-24=0、D-29=5 行），§五改「豁免不补头」；③`LEGACY-HEADER-EXEMPT.md` 豁免 21 条（33−12，到期 2027-03-31）；④11 个从未入库的幽灵单隔离 `/tmp/quarantine-097/`（未删、未补造）。提交 `74619a1`；方法论「审计清单只能由 git 树生成」落库 node `1bhE8mLrDW0hmCBzV1Rye8`，机器核销欠账 `D-74619a1-F02`（status=closed）。全量机检 **fails=0/unknowns=2/verdict=COND-PASS**（rc=0）。
 
-098 到令（2026-12-13 08:40）后：**097 §3.1 被撤回**——清单真源改由审计侧出（`audit/HEADER-AUDIT-520-AUTHORITATIVE.md`，hub main，74 行），我 097 的清单降级为历史证据（保留不删）。本单改为核对：16 份标 `✗` 的 DLV 单逐份说明缺因（14 份缺 `responds_to`，其中 9 份用 `instr_sha` 等价承载；1 份 md5 对照表无 front-matter；1 份漏 ts），豁免 21 条（33−12，验存在 21/21），草案 `D-24`=0 / `D-29`=5。**口径差 5 份待审计裁**：权威按"字段存在"判 16 条，我按 D-29 §105「六字段+四枚举」判 21 条（多出 5 份 `verdict=PARTIAL`）。提交 `426555a`。
+098 到令（2026-12-13 08:40）后：**097 §3.1 被撤回**——清单真源改由审计侧出（`audit/HEADER-AUDIT-520-AUTHORITATIVE.md`，hub main，74 行），我 097 的清单降级为历史证据（保留不删）。本单改为核对：16 份标 `✗` 的 DLV 单逐份说明缺因（14 份缺 `responds_to`，其中 9 份用 `instr_sha` 等价承载；1 份 md5 对照表无 front-matter；1 份漏 ts），豁免 21 条（33−12，验存在 21/21），草案 `D-24`=0 / `D-29`=5。**口径差 5 份待审计裁**：权威按"字段存在"判 16 条，我按 D-29 §105「六字段+四枚举」判 21 条（多出 5 份 `verdict=PARTIAL`）。提交 `426555a`→`4d54443`，已推（A/B=0/0），两单已归档。途中 GitHub 链路断约 20 分钟（http=000→200 但 20s 超时），顺手修了 `push.sh --status` 只 tail 中间态导致提交链被堵的缺陷（无结论报 UNKNOWN，方法论已落库）。
 
 **下一步**：097 推闸 → 归档 DLV-097 到 03-520Pro → 交审计复核 096/097；等 D-29 报审裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
 
@@ -47,7 +47,7 @@
 
 | 级别 | 事项 | owner | next | due |
 |---|---|---|---|---|
-| P0 | 097（清单已按 098 §0 降级为证据）+ 098 核对权威清单（16 份说明 / 豁免 21 / D-29）：提交 `74619a1`→`426555a`，机检 fails=0；**推闸卡 GitHub 链路中断**（`curl https://github.com` http=000 rc=28，push.sh 已停重试） | 我 | 网络恢复即 `push.sh` → 归档 DLV-097/098 到 03-520Pro → 交审计复核（含口径差 5 份裁定） | 2026-12-14 20:00 |
+| P0 | 097+098 已交付：097 清单按 098 §0 降级为证据；098 核对权威清单（16 份逐份说明 / 豁免 21 / D-29 完成）。已推 `main=4d54443`（push VERDICT=PASS，A/B=0/0），DLV-097 node `VV0oS8r4jkNZIpXSzaK6Lj`、DLV-098 node `AaJKDwDgq9Yh0vZnKGGXap`（均在 03-520Pro/01-交付单） | 我 | 交审计复核 096/097/098；等裁口径差 5 份（verdict=PARTIAL：豁免 21 vs 权威 16） | 2026-12-14 20:00 |
 | ~~P0（已完成 2026-12-12）~~ | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：提交 e5ab164/90f9ef3/8e17879，fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD，已推 `main=bb9df6c`，DLV 归档 node `whCiCc9qFqwaquVPFA7bKX` | 我 | 已收口，交审计复核 | ✅ 2026-12-12 |
 | ~~P0（已完成 2026-12-12）~~ | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
 | ~~P0（已完成 2026-12-12）~~ | 090/092/089 六项（治理件入仓 / 令龄双接 / 推闸加固 / 稀疏清单 / quotepath / 收令口）：已推 main=d96ad3d，DLV-092 归档 node g3GUmMpKYPnJvxfnw7kwiD | 我 | 已收口 | ✅ 2026-12-12 |

@@ -3932,12 +3932,12 @@
    "title": "Docs: DLV-098 核对权威清单（16 份逐份说明 + 豁免 21 + 口径差 5 份待裁）",
    "expect": "方法论条目（形态+修法+实例坐标）",
    "evidence": "Lesson: 同一语义换字段名时，「缺字段」先查旧模板的等价字段（instr_sha↔responds_to），否则解释靠编",
-   "status": "open",
+   "status": "closed",
    "age_commits": 0,
    "first_seen": "2026-12-12",
-   "closed_by": "",
+   "closed_by": "archive method-426555a.md @426555a @ 2026-12-12",
    "waived_until": "",
-   "note": ""
+   "note": "机器核销：ledger 回执已现"
   },
   {
    "id": "D-4bc6afc-F02",
