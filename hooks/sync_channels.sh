@@ -12,6 +12,11 @@
 # ★ 幂等：sha 一致直接短路，不做无谓写入。
 set -uo pipefail
 
+# ★ 2026-12-13（INSTR-099 R1 任务2）：新增 --check 只读模式。
+#   提交路径只允许只读检查（不写副本、不造未跟踪文件）；真正同步必须人显式跑本脚本。
+CHECK=0
+[ "${1:-}" = "--check" ] && CHECK=1
+
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 cd "$ROOT" || exit 1
 USER_DIR="${HOME}/.codebuddy"
@@ -31,6 +36,10 @@ sync_one() {
   dsha="$(sha256sum "$dst" | awk '{print $1}')"
   if [ "$ssha" = "$dsha" ]; then
     echo "  · $name：NOOP（副本已最新）"
+    return 0
+  fi
+  if [ "$CHECK" = "1" ]; then
+    echo "  ⚠ $name：副本落后（只读检查，未写入；手动同步：bash hooks/sync_channels.sh）"
     return 0
   fi
   mkdir -p "$(dirname "$dst")" || { echo "  ✗ $name：无法创建目录"; return 1; }

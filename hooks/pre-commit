@@ -21,38 +21,50 @@ if ! python3 secret_scan.py --staged --strict >>"$LOG" 2>&1; then
   exit 1
 fi
 
-echo "[pre-commit] ② 三通道自动同步（v0.8.78：触发权不在人，每次提交都跑，幂等）"
-# ★ 原来手机云端副本只在「手机指令.md 进本次提交」时同步（条件在旧版 29 行）：
-#   改了别处却没把该文件带进同一提交，云端就静默过期——触发权压在"记得改哪个文件"上，
-#   正是"说了自动更新却没更新"的根因。改成无条件调用：sync_phone_directive.py 自带
-#   sha 的 NOOP 保护，内容没变只算一次本地 sha、不发网络请求（见该文件 do_sync）。
-#   规则文本无法自动推送到手机 App（只能手动粘），这里同步的是"云端副本 doc"这一通道。
+echo "[pre-commit] ② 通道副本只读检查（v0.8.93 · INSTR-099 R1 任务2：提交路径不再写仓/写副本）"
+# ★ 2026-12-13：原 ②a 调 sync_channels.sh（复制到 ~/.codebuddy 与项目薄壳）、②b 调
+#   sync_phone_directive.py --repo（写 docs/手机指令云端副本.json 并 git add）——两者都在
+#   提交路径里写文件，实测把 verify/病号映射表.json 夹带进 fae8adc/6f4092c/ab19167 三个无关提交。
+#   现改为只读：只报「落后 / 过期」，不写、不 add、不阻断提交。
+#   需要真正同步时走手动入口（不进提交路径）：
+#     bash hooks/sync_channels.sh            # 用户级规则 + 项目薄壳
+#     python3 sync_phone_directive.py --repo # 手机指令云端副本
 
-# ②a 用户级规则 + 项目薄壳副本（纯本地，快）
+# ②a 通道副本一致性（只读：--check 只比对 sha，不复制）
 if [ -f "$ROOT/hooks/sync_channels.sh" ]; then
-  chout="$(bash "$ROOT/hooks/sync_channels.sh" 2>&1)"
+  chout="$(bash "$ROOT/hooks/sync_channels.sh" --check 2>&1)"
   chrc=$?
   printf '%s\n' "$chout" >>"$LOG"
   printf '%s\n' "$chout" | sed 's/^/   /'
-  if [ "$chrc" -ne 0 ]; then
-    echo "✗ 提交被拒：本地通道副本同步失败（复制失败/回读不一致；静默放行=假闭环）"
-    exit 1
-  fi
+  [ "$chrc" -ne 0 ] && echo "    （只读检查异常 rc=$chrc，不阻断提交；手动跑 sync_channels.sh 复核）"
 else
-  echo "  ⚠ hooks/sync_channels.sh 缺失——本地通道未同步（判据会报缺件，B-10 不静默吞）"
+  echo "  ⚠ hooks/sync_channels.sh 缺失——通道副本未检查（不静默跳过）"
 fi
 
-# ②b 手机指令云端副本（sha 一致则 NOOP，不联网）
-sout="$(python3 sync_phone_directive.py --repo "$ROOT" 2>&1)"
-src=$?
-printf '%s\n' "$sout" >>"$LOG"
-if [ "$src" -eq 0 ]; then
-  git add docs/手机指令云端副本.json 2>/dev/null || true
-  # 如实转述脚本结论：NOOP（内容没变）与 SYNCED（真写了）是两回事，不合并成"已同步"
-  echo "  ✓ 云端副本：$(printf '%s' "$sout" | tail -1)"
-else
-  echo "  ⚠ 云端副本同步未成功（rc=$src）；新鲜度判据（④ verify）会变红并拒提交"
-  printf '%s\n' "$sout" | tail -3 | sed 's/^/   /'
+# ②b 手机指令云端副本新鲜度（只读 --check：离线比对登记 sha，不联网、不写、不 add）
+cout="$(python3 sync_phone_directive.py --check --repo "$ROOT" 2>&1)"
+crc=$?
+printf '%s\n' "$cout" >>"$LOG"
+echo "  · 云端副本：$(printf '%s' "$cout" | tail -1)"
+if [ "$crc" -ne 0 ]; then
+  echo "    （仅提示，不阻断提交；手动同步：python3 sync_phone_directive.py --repo）"
+fi
+
+echo "[pre-commit] ②c 账本白名单（INSTR-099 R1 任务2：账本不得与业务改动同笔夹带）"
+# 三个计数/账本文件属机器写产物：单独提交放行；与其它文件同批暂存 → BLOCK。
+# 显式豁免：ALLOW_LEDGER_MIX=1（须在提交信息写明原因，留审计痕）。
+_LEDGER_RE='^(archive_ledger\.json|verify/delivery_debt\.json|verify/病号映射表\.json)$'
+_LEDGER_STAGED="$(git -c core.quotepath=false diff --cached --name-only | grep -E "$_LEDGER_RE" || true)"
+if [ -n "$_LEDGER_STAGED" ]; then
+  _OTHER_STAGED="$(git -c core.quotepath=false diff --cached --name-only | grep -vE "$_LEDGER_RE" || true)"
+  if [ -n "$_OTHER_STAGED" ] && [ "${ALLOW_LEDGER_MIX:-}" != "1" ]; then
+    echo "✗ 提交被拒：账本文件与业务改动同批暂存（CI-005 夹带）"
+    printf '%s\n' "$_LEDGER_STAGED" | sed 's/^/   账本：/'
+    printf '%s\n' "$_OTHER_STAGED" | head -5 | sed 's/^/   同批：/'
+    echo "   处置：① 分两笔（先账本、后业务）；② 确需同批，用 ALLOW_LEDGER_MIX=1 并在提交信息写明原因"
+    exit 1
+  fi
+  echo "  ✓ 账本文件已识别（单独提交或显式豁免），未夹带业务改动"
 fi
 
 echo "[pre-commit] ③ 真源联动提醒（G6 轻量版·v0.8.28，advisory 不阻断）"

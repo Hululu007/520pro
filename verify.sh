@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # 520pro 安装自检：检查关键落点是否存在，并做脚本语法/可执行性冒烟
 # 用法：bash verify.sh [--target <项目目录>]
+# ★ 2026-12-13 INSTR-099 R1 任务1（口径变更，留痕）：落库欠账从「装机阻断」降为「提示」。
+#   只改本脚本的接法（warn 不进 FAILS/rc）；verify/gate_archive_ledger.py 判定强度不变，
+#   单跑仍 rc=2。原因：提交即产生欠账、欠账又阻断下一次 install，形成自锁
+#   （6a27851 起 fresh clone 跑 install.sh 恒 rc=1，6a27851^ 为绿）。详见文件内该段注释。
 set -uo pipefail
 # ★ v0.8.79（防卡死检查单 §四）：verify 自身总时限——判据链慢可以，死不行。
 #   防嵌套：经环境变量标记，只包裹一层；pre-commit/pre-push/CI 调本脚本同样受保护。
@@ -1002,7 +1006,12 @@ if python3 "$TARGET/verify/gate_archive_ledger.py" > /tmp/_arch_ledger.out 2>&1;
   ok "交付落库对账：近期版本 bump 均有落库回执（或无可判对象）"
   grep -c '  ✓ \[archive-ledger\]' /tmp/_arch_ledger.out >/dev/null 2>&1
 else
-  no "交付落库对账有红项（假交付/ledger 损坏）："
+  # ★ INSTR-099 R1 任务1（2026-12-13）：落库欠账从「装机阻断」降为「提示」。
+  #   只降 verify.sh 的接法（warn 不进 FAILS/rc），gate_archive_ledger.py 判定强度不变：
+  #   单跑 `python3 verify/gate_archive_ledger.py` 仍 rc=2，CI/交单照旧判红。
+  #   理由（审计侧实证）：提交本身会产生欠账 → 欠账又阻断下一次 install.sh，机制自锁
+  #   （从 6a27851 起干净 clone 跑 install.sh 恒 rc=1，而 6a27851^ 绿）。
+  warn "交付落库对账有红项（提示，不阻断装机；判据强度不变，单跑 gate 仍 rc≠0）："
   sed 's/^/     /' /tmp/_arch_ledger.out | head -9
 fi
 
