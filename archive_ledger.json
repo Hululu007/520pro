@@ -4108,6 +4108,17 @@
    "result": "ok",
    "event_ref": "commit dbf924d",
    "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T22:21:26",
+   "round": "archive method-426555a.md @426555a",
+   "artifact": "method-426555a.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "fEVb8bgvtXakuG0uVHTFUO",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 426555a",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
   }
  ]
 }
