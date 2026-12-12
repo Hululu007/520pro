@@ -3822,6 +3822,61 @@
    "result": "ok",
    "event_ref": "commit 618bf10",
    "note": "F02 欠账真补:校验器版本对账方法论(形态+修法+实例坐标);space-hub archive 正门落库回读确认,回执锚 commit 618bf10"
+  },
+  {
+   "ts": "2026-12-11T20:03:32",
+   "round": "archive RCA-520-20261211-001.md @1beca33",
+   "artifact": "RCA-520-20261211-001.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "vK8h2tOUcN51KhEIu3qNKt",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 1beca33",
+   "note": "CI-001/002根因五段;锚commit 1beca33"
+  },
+  {
+   "ts": "2026-12-11T20:38:48",
+   "round": "archive DLV-520-20261211-077.md @5a7a1ff",
+   "artifact": "DLV-520-20261211-077.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "yNeyPc0LAzbk1Gh97vFJlM",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 5a7a1ff",
+   "note": "076三件:补落点14b1c8b+CI-003挂闸+067四条自检;DLV-520-20261211-077"
+  },
+  {
+   "ts": "2026-12-12T00:18:17",
+   "round": "archive RCA-520-20261211-003.md @ced0600",
+   "artifact": "RCA-520-20261211-003.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "ZjKLkIqanLurF33ELz27ly",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit ced0600",
+   "note": "stale clone复核对象错位+已挂闸反证;锚60312e9"
+  },
+  {
+   "ts": "2026-12-12T00:18:17",
+   "round": "archive DLV-520-20261211-079.md @ced0600",
+   "artifact": "DLV-520-20261211-079.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "Mj70NeOd787uhz08vU5zz3",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit ced0600",
+   "note": "CI-003对账+端到端真被拒日志+装器自证;锚ced0600"
+  },
+  {
+   "ts": "2026-12-12T00:18:18",
+   "round": "archive DLV-520-20261212-082.md @ced0600",
+   "artifact": "DLV-520-20261212-082.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "PBYihVTw58ZwFlJWgDj412",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit ced0600",
+   "note": "install_hooks入库分发+core.hooksPath=hooks+gate五项REF;锚833d9a3"
   }
  ]
 }
