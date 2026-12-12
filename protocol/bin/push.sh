@@ -22,7 +22,12 @@ verdict() { # verdict <PASS|FAIL|UNKNOWN> <CATEGORY> <detail>
 
 if [ "${1:-}" = "--status" ]; then
   [ -f "$LOG" ] || { echo "PUSH VERDICT=UNKNOWN CATEGORY=NO-RECORD DETAIL=尚无推送记录"; exit 2; }
-  tail -3 "$LOG"; exit 0
+  last="$(grep -E '结论：VERDICT=' "$LOG" | tail -1)"
+  if [ -n "$last" ]; then echo "$last"; else
+    echo "PUSH VERDICT=UNKNOWN CATEGORY=NO-VERDICT DETAIL=日志无结论行（上次推送中断/进行中），尾部过程："
+    tail -3 "$LOG"
+  fi
+  exit 0
 fi
 
 REMOTE="${1:-origin}"
@@ -37,28 +42,33 @@ if [ -n "$BRANCH_GUARD" ]; then
   esac
 fi
 PROBE_URL="${GIT_PROBE_URL:-https://github.com}"
-PROBE_TIMEOUT="${GIT_PROBE_TIMEOUT:-8}"
+PROBE_TIMEOUT="${GIT_PROBE_TIMEOUT:-30}"
 SELFCHECK_CMD="${SELFCHECK_CMD:-}"
 : >"$LOG"
 
-# ── ① 探活 / 对象 / 自检（各一次，失败即停，绝不进重试循环）────────────
+# ── ① 探活 / 对象 / 自检（各一次；探活失败不判死，交 fetch 判真实原因）──
 git rev-parse --git-dir >/dev/null 2>&1 || verdict FAIL ENV-1 "不是 git 仓"
 
 [ "$BRANCH" = "HEAD" ] && verdict FAIL OBJ-4 "detached HEAD：先切到真实分支再推"
 
-# 090-T1 修 curl 200000 拼接：分开保存 curl rc 与 HTTP code。
-# 旧写法 `code=$(curl ... || echo 000)` 在 curl 已输出 200 但退出非零时得到 200000，
-# 误判 NET-1。新写法：rc≠0 直接判失败，只有 rc=0 才采信 2xx/3xx。
-probe_out=$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$PROBE_TIMEOUT" "$PROBE_URL" 2>/dev/null)
-probe_rc=$?
-code="${probe_out:-000}"
-if [ "$probe_rc" -ne 0 ]; then
-  verdict FAIL NET-1 "探测 $PROBE_URL 失败(curl rc=$probe_rc，HTTP=$code，限时 ${PROBE_TIMEOUT}s)：先查 DNS/hosts/证书，禁硬重试（rc≠0 不采信 HTTP 码，防 200000 拼接误判）"
+# ★ 2026-12-13（#3 探活硬阻断）：旧版 curl 首页、8s、一次不成就 NET-1 判死。
+#   实测 GitHub 首页被限速（rc=28 / HTTP=000）而 git 端点正常，12 次推送无一次进入推送阶段；
+#   且探活排在 fetch 之前，真正的「落后 B=n 该 merge」被压成「网断」——诊断错误。
+#   现：① ls-remote 打真实端点（不是网页）；② 失败最多 3 次、不判死；
+#       ③ 探活失败继续走 fetch：fetch 通 → 报 OBJ-2 真实原因；双失败才 NET-1。
+probe_ok=0
+for _pi in 1 2 3; do
+  if timeout "$PROBE_TIMEOUT" git ls-remote --heads "$REMOTE" "$BRANCH" >/dev/null 2>&1; then
+    probe_ok=1; break
+  fi
+  [ "$_pi" -lt 3 ] && sleep 2
+done
+if [ "$probe_ok" = "1" ]; then
+  say "探活 OK（git ls-remote $REMOTE refs/heads/$BRANCH rc=0，限时 ${PROBE_TIMEOUT}s）"
+else
+  _pcode=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 8 "$PROBE_URL" 2>/dev/null); _prc=$?
+  say "探活未通（ls-remote 3 次 rc≠0；参考 curl $PROBE_URL rc=$_prc HTTP=${_pcode:-000}）——不判死，交 fetch 判真实原因"
 fi
-case "$code" in
-  2??|3??) say "探活 OK（$PROBE_URL HTTP=$code，curl rc=0，限时 ${PROBE_TIMEOUT}s）" ;;
-  *)       verdict FAIL NET-1 "探测 $PROBE_URL 失败(HTTP=$code，curl rc=0，限时 ${PROBE_TIMEOUT}s)：非 2xx/3xx，先查 DNS/hosts/证书" ;;
-esac
 
 shallow=$(git rev-parse --is-shallow-repository 2>/dev/null)
 [ "$shallow" = "true" ] && verdict FAIL OBJ-1 "shallow 仓：先 git fetch --unshallow，否则推送/计数不可信"
@@ -72,7 +82,11 @@ elif git fetch --quiet "$REMOTE" "$BRANCH" 2>/dev/null; then
   say "对账：领先=$A 落后=$B"
   if [ "$B" != "0" ] && [ "$B" != "?" ]; then verdict FAIL OBJ-2 "落后 $B 个提交：先 merge，禁直接推"; fi
 else
-  say "对账 SKIP（拉不到远端，推送阶段再判）"
+  if [ "$probe_ok" = "1" ]; then
+    verdict FAIL NET-1 "ls-remote 通但 fetch 失败（通道半通）：手工 git fetch $REMOTE $BRANCH 复核，不盲推"
+  else
+    verdict FAIL NET-1 "ls-remote 与 fetch 双失败：通道不可达（非 merge 问题），查凭据/DNS/代理"
+  fi
 fi
 
 # 090-T1：SELFCHECK_CMD 为空禁止推（原静默 SKIP 是 A-02 的静默过闸）。
