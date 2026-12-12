@@ -208,6 +208,14 @@ def main():
                 check(f'⑨ handoff 三元组==机检实数（{f_n}/{u_n}/{v} vs '
                       f'{truth["fails"]}/{truth["unknowns"]}/{truth["verdict"]}）', same,
                       'handoff 手写数与 verify --summary-json 机检实数不符（R-14）')
+                # ⑨b（INSTR-084 §D）：handoff fails=N 须 == summary-json 的 len(fail_items)。
+                # 快照缺该字段（旧版）=无法判定，不冒充通过也不置红（B-02）。
+                if 'fail_items_len' in truth:
+                    check(f'⑨b handoff fails={f_n} == len(fail_items)={truth["fail_items_len"]}',
+                          f_n == truth['fail_items_len'],
+                          'fails 数与实际红项条数脱钩：R-14 禁手写 0✗')
+                else:
+                    print('  · ⑨b 快照缺 fail_items_len 字段——无法判定，先重跑 verify --summary-json')
             except Exception as ex:
                 check('⑨ 机检真值快照可读', False, f'snapshot 损坏：{type(ex).__name__}')
         else:

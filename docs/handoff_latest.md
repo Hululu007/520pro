@@ -6,9 +6,9 @@
 
 ## 1. 当前主线（三句：现状 / 下一步 / 卡点）
 
-**现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false，基线 tag `520/v0.8.91^{}`=5779dda，R-13 堵"tag 后未升版仍 PASS"）；统一推闸 v2 落 `~/.codebuddy/push.sh`，旧 git_push_safe/pre-push 全量 verify 退役（推闸 v2）；`bash verify.sh --summary-json` 实跑 **fails=0 / unknowns=2 / verdict=COND-PASS**（抄自全量机检实数，R-14 禁手写 0✗；fails=0 且 unknowns=2 → verdict 必为 COND-PASS，写 PASS 即不自洽假绿；unknowns=印记一致无 boot_commit + 环境项，exp-cover 9 条为提醒级不计 FAILS）；P0-0c C 项 settings 入包已划掉（R-17②）；test_env_anchor 病15第19例写死静态路径改临时 fixture（R-14，判据换、env_anchor 实现未动）。
+**现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false，基线 tag `520/v0.8.91^{}`=5779dda，R-13 堵"tag 后未升版仍 PASS"）；统一推闸 v2 落 `~/.codebuddy/push.sh`，旧 git_push_safe/pre-push 全量 verify 退役（推闸 v2）；INSTR-084 起 verify 接**基线债本分段口径**（`verify/baseline.json`：命中基线按 kind=env→UNKNOWN / due 过期→自身红 / 其余→债计不进 rc；基线外红才 rc=2；`--strict` 交单发布仍全量）；`bash verify.sh --summary-json` 外部真红 **fails=0 / unknowns=2 / verdict=COND-PASS**（机检快照排除 test_handoff 自指项后实数，R-14 禁手写 0✗；债 1 条=test_skill_entry 判据自锁待修，不进 rc、due=2026-12-19 到期自叫）；unknowns=用户级模式未装项，非失败；审计 084 令称 10红/3unknown 属 stale clone，真源实测 1红/2unknown，逐条对账入 DLV-084。
 
-**下一步**：接 INSTR-520-20261212-083（清 6+追加⑦⑧⑨ 类红、交 DLV-083，期限 2026-12-12 18:00）；真源 `verify.sh --repo-only` FAILS=0/UNKNOWNS=0、pre-commit 干净 staged 实跑 rc=0，审计 9 红属 stale clone（081 同型），逐条对账证据入 DLV-083。
+**下一步**：接 INSTR-520-20261212-084（P0-1 红线隔离：基线债本+分段口径+三条正反例+handoff fails 机检取值，DDL 2026-12-13 18:00）；真源全量 fails=0（债1不阻断）、baseline-selftest 三条须全绿、`--strict` 全量仍红进 rc；只做账和闸，不改 6 条工程红内容。
 
 **卡点**：云函数写侧 503（P0 补报 + `__probe_readonly__` 假卡作废均未成功，记 CANNOT）；C 项 settings 入包已划掉（R-17②：本仓不做，真实落点在 zhiyuan-app）；hub 接入由 iAn 侧施工中，520 只写 `inbox/520`（钥匙待下发）。
 

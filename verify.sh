@@ -13,13 +13,16 @@ TARGET="$(pwd)"
 SELFTEST=0
 REPO_ONLY=0
 SUMMARY_JSON=0
+STRICT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="${2:-$TARGET}"; shift 2 2>/dev/null || shift ;;
     --selftest) SELFTEST=1; shift ;;
     --verdict-selftest) SELFTEST="verdict"; shift ;;
+    --baseline-selftest) SELFTEST="baseline"; shift ;;
     --repo-only) REPO_ONLY=1; shift ;;
     --summary-json) SUMMARY_JSON=1; shift ;;
+    --strict) STRICT=1; shift ;;
     *) shift ;;
   esac
 done
@@ -39,11 +42,80 @@ fi
 #   现约定：✗ 计失败并最终 exit 2；· 记"无法判定"单独计数（不阻断，但不许被当成通过）。
 FAILS=0
 UNKNOWNS=0
+DEBTS=0
 ok(){ printf "  %s✓%s %s\n" "$C_OK" "$C_DIM" "$1"; }
 FAIL_ITEMS=()
-no(){ FAILS=$((FAILS + 1)); FAIL_ITEMS+=("$1"); printf "  %s✗%s %s\n" "$C_NO" "$C_DIM" "$1"; }
-# ★ 审计 16:40 打回①：unknown 必须点名（原来只计数、不记条目名，无法"点出那两条"）。
+DEBT_ITEMS=()
 UNKNOWN_ITEMS=()
+
+# ★ INSTR-084 §B：基线债本分段口径。
+#   baseline.json 每条 {id,match,kind,owner,due,root_cause,evidence}。
+#   no() 报红时：① 命中 match 且 kind=env → 转 UNKNOWN（缺件非失败，B-02）；
+#               ② 命中且 due<今天 → 债过期，自身转红进 rc；
+#               ③ 命中且未过期 → 计"债"，打印但不进 FAILS/rc（非 strict）；
+#               ④ 不命中 → 基线外新红，进 FAILS/rc=2（唯一该拦人的）。
+#   --strict（交单/发布）跳过分段，全量红进 rc（不带债发版）。
+BL_FILE="${BL_FILE:-$TARGET/verify/baseline.json}"
+declare -a BL_ID=() BL_MATCH=() BL_KIND=() BL_DUE=() BL_OWNER=()
+BL_N=0
+if [ -f "$BL_FILE" ] && command -v python3 >/dev/null 2>&1; then
+  while IFS=$'\t' read -r _bi _bm _bk _bd _bo; do
+    [ -z "$_bi" ] && continue
+    BL_ID+=("$_bi"); BL_MATCH+=("$_bm"); BL_KIND+=("$_bk"); BL_DUE+=("$_bd"); BL_OWNER+=("$_bo")
+    BL_N=$((BL_N + 1))
+  done < <(python3 - "$BL_FILE" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding='utf-8'))
+    for it in d.get('items', []):
+        print('\t'.join(str(it.get(k, '')) for k in ('id','match','kind','due','owner')))
+except Exception:
+    pass
+PY
+  )
+fi
+_today="$(date +%F 2>/dev/null || printf '1970-01-01')"
+# 债分类：返回 0=命中债(未过期) 2=命中且过期(自身红) 3=命中env 1=基线外
+_bl_classify(){
+  local msg="$1" i
+  for ((i=0; i<BL_N; i++)); do
+    case "$msg" in
+      *"${BL_MATCH[$i]}"*)
+        [ "${BL_KIND[$i]}" = "env" ] && return 3
+        if [ -n "${BL_DUE[$i]}" ] && [ "${BL_DUE[$i]}" \< "$_today" ]; then return 2; fi
+        return 0
+        ;;
+    esac
+  done
+  return 1
+}
+no(){
+  local msg="$1" cls=-1 hit_idx=-1 i
+  if [ "$STRICT" != "1" ] && [ "$BL_N" -gt 0 ]; then
+    _bl_classify "$msg"; cls=$?
+    # 找命中的 id 供点名
+    for ((i=0; i<BL_N; i++)); do
+      case "$msg" in *"${BL_MATCH[$i]}"*) hit_idx=$i; break ;; esac
+    done
+  fi
+  if [ "$cls" -eq 3 ]; then
+    UNKNOWNS=$((UNKNOWNS + 1)); UNKNOWN_ITEMS+=("$msg（基线env缺件）")
+    printf "  %s·%s %s [基线env: %s]\n" "$C_WARN" "$C_DIM" "$msg" "${BL_ID[$hit_idx]}"
+    return
+  fi
+  if [ "$cls" -eq 2 ]; then
+    FAILS=$((FAILS + 1)); FAIL_ITEMS+=("$msg [债过期 ${BL_ID[$hit_idx]} due=${BL_DUE[$hit_idx]}]")
+    printf "  %s✗%s %s [债过期 %s due=%s]\n" "$C_NO" "$C_DIM" "$msg" "${BL_ID[$hit_idx]}" "${BL_DUE[$hit_idx]}"
+    return
+  fi
+  if [ "$cls" -eq 0 ]; then
+    DEBTS=$((DEBTS + 1)); DEBT_ITEMS+=("${BL_ID[$hit_idx]}: $msg")
+    printf "  %s债%s %s [基线内 %s kind=%s]\n" "$C_DIM" "$C_DIM" "$msg" "${BL_ID[$hit_idx]}" "${BL_KIND[$hit_idx]}"
+    return
+  fi
+  FAILS=$((FAILS + 1)); FAIL_ITEMS+=("$msg")
+  printf "  %s✗%s %s%s\n" "$C_NO" "$C_DIM" "$msg" "$([ "$STRICT" != 1 ] && printf ' [基线外新增]')"
+}
 opt(){ UNKNOWNS=$((UNKNOWNS + 1)); UNKNOWN_ITEMS+=("$1"); printf "  %s·%s %s\n" "$C_WARN" "$C_DIM" "$1"; }
 # ★ 审计 16:40 打回①：verdict 三段分级单一真源（FAILS>0→FAIL / 有 unknown→COND-PASS / 全绿→PASS）。
 #   前置定义，供 --verdict-selftest 与 summary-json 输出共用，避免"两处判定两个结论"。
@@ -102,6 +174,52 @@ if [ "$SELFTEST" = "verdict" ]; then
   [ "${UNKNOWN_ITEMS[0]:-}" = "【自证】point-name-check" ] || { echo "✗ unknown 未点名"; _vs=1; }
   if [ "$_vs" -eq 0 ]; then echo "✓ verdict 三段分级 + unknown 点名自证通过（5 例）"; else echo "✗ verdict 分级自证失败"; fi
   exit "$_vs"
+fi
+
+# ★ INSTR-084 §C：--baseline-selftest —— 分段口径三条正反例（必须跑给审计看）。
+#   ① 基线外新红 → rc=2 且报"基线外新增"；② 基线内红真消失 → 债计数自动减、不手工删账；
+#   ③ 基线红 due 改昨天 → 该条自身红进 rc=2。全用临时账本/环境变量，不污染真 baseline。
+if [ "$SELFTEST" = "baseline" ]; then
+  _bs=0
+  _tmpd="$(mktemp -d 2>/dev/null || printf '/tmp/_bl_selftest_$$')"; mkdir -p "$_tmpd"
+  _self="$0"; case "$_self" in /*) ;; *) _self="$(pwd)/$_self" ;; esac
+  echo "[baseline-selftest] 三条正反例：基线外拦 / 基线内债自消 / 债过期自叫"
+  echo "  隔离：SNAPSHOT_OFF=1（不覆盖真源快照）+ 临时账本（真 baseline 基底 + 测试项）"
+  # 基底账本：真 baseline 全量 items（让真源红项归债、不阻断）+ 一个测试项 BL-T。
+  # 子进程统一 SNAPSHOT_OFF=1，杜绝 selftest 污染 test_handoff ⑨ 的真值快照。
+  _mkbl(){ python3 - "$1" "$2" "$3" <<'PY'
+import json, sys
+out, base, due = sys.argv[1], sys.argv[2], sys.argv[3]
+try: items = list(json.load(open(base, encoding='utf-8')).get('items', []))
+except Exception: items = []
+items.append({'id':'BL-T','match':'selftest 注入','kind':'judge','owner':'520',
+              'due':due,'root_cause':'fixture','evidence':'fixture'})
+json.dump({'updated_at':'selftest','items':items}, open(out,'w',encoding='utf-8'), ensure_ascii=False)
+PY
+  }
+  _mkbl "$_tmpd/future.json" "$BL_FILE" "2030-01-01"
+  _mkbl "$_tmpd/past.json"   "$BL_FILE" "2020-01-01"
+  # ① 基线外新红：真 baseline（不含注入 match）+ 注入必红 → rc=2 且报"基线外新增"
+  VERIFY_INJECT_FAIL=1 SNAPSHOT_OFF=1 bash "$_self" --target "$TARGET" --summary-json >"$_tmpd/01.log" 2>&1; _r1=$?
+  if [ "$_r1" -eq 2 ] && grep -q '基线外新增' "$_tmpd/01.log"; then
+    ok "① 基线外新红 → rc=2 且点名「基线外新增」"
+  else no "① 基线外新红未拦（rc=$_r1）；日志：$(grep -E '基线外|汇总' "$_tmpd/01.log" | tail -2)"; _bs=1; fi
+  # ② 基线内红真消失：注入 BL-T(债,rc=0) → 关掉注入 → BL-T 从债账消失，不靠手工删账
+  VERIFY_INJECT_FAIL=1 SNAPSHOT_OFF=1 BL_FILE="$_tmpd/future.json" bash "$_self" --target "$TARGET" --summary-json >"$_tmpd/02a.log" 2>&1; _r2a=$?
+  VERIFY_INJECT_FAIL=  SNAPSHOT_OFF=1 BL_FILE="$_tmpd/future.json" bash "$_self" --target "$TARGET" --summary-json >"$_tmpd/02b.log" 2>&1; _r2b=$?
+  _blt_a=$(grep -c 'BL-T:.*selftest 注入' "$_tmpd/02a.log")
+  _blt_b=$(grep -c 'BL-T:.*selftest 注入' "$_tmpd/02b.log")
+  if [ "$_r2a" -eq 0 ] && [ "$_blt_a" -ge 1 ] && [ "$_r2b" -eq 0 ] && [ "$_blt_b" -eq 0 ]; then
+    ok "② 基线内债随红消失（注入时债账有 BL-T→修复后无，rc 恒 0，账未手工删）"
+  else no "② 债未自动消失（注入债账 BL-T=$_blt_a/rc=$_r2a；修复后 BL-T=$_blt_b/rc=$_r2b）"; _bs=1; fi
+  # ③ 债过期自叫：BL-T due=昨天 + 注入 → 该条自身红进 rc=2，点名"债过期"
+  VERIFY_INJECT_FAIL=1 SNAPSHOT_OFF=1 BL_FILE="$_tmpd/past.json" bash "$_self" --target "$TARGET" --summary-json >"$_tmpd/03.log" 2>&1; _r3=$?
+  if [ "$_r3" -eq 2 ] && grep -q '债过期.*BL-T' "$_tmpd/03.log"; then
+    ok "③ 债 due 过期 → 自身红进 rc=2 且点名「债过期 BL-T」"
+  else no "③ 债过期未自叫（rc=$_r3）；日志：$(grep -E '债过期|汇总' "$_tmpd/03.log" | tail -2)"; _bs=1; fi
+  echo "  日志留存：$_tmpd/{01,02a,02b,03}.log"
+  if [ "$_bs" -eq 0 ]; then echo "✓ baseline 分段三类判据自证通过（3 例）"; else echo "✗ baseline 分段判据自证失败"; fi
+  exit "$_bs"
 fi
 
 # ★ H2（v0.8.20 工程H）：--selftest —— 判据自己也要被验证。
@@ -1104,14 +1222,31 @@ if [ -n "$NEXT_LINE" ]; then
 fi
 
 echo "============================================"
-printf '汇总：✓ 通过 ／ ✗ 失败 %d ／ · 不适用或无法判定 %d\n' "$FAILS" "$UNKNOWNS"
+printf '汇总：✓ 通过 ／ ✗ 失败 %d ／ · 不适用或无法判定 %d ／ 债 %d（基线内不阻断）\n' "$FAILS" "$UNKNOWNS" "$DEBTS"
+if [ "$DEBTS" -gt 0 ]; then
+  printf '基线内债账（不进 rc，到期未清自叫）：\n'
+  for _d in "${DEBT_ITEMS[@]}"; do printf '  · %s\n' "$_d"; done
+fi
 if [ "$SUMMARY_JSON" = "1" ]; then
   _v="$(_verdict_of "$FAILS" "$UNKNOWNS")"
   # ★ INSTR-083 §6.1⑨（R-14 执行面）：机检真值快照落 .git/（不入版本库），
   #   供 test_handoff.py 比对 handoff 手写数是否 == 机检实数（防"全手写 0✗/PASS"假绿）。
   #   与 delivery_probe_state.json 同一先例：游标/快照属本地，不污染账本与工作区。
-  if git rev-parse --git-dir >/dev/null 2>&1; then
-    printf '{"verdict":"%s","fails":%d,"unknowns":%d}\n' "$_v" "$FAILS" "$UNKNOWNS" \
+  # ★ INSTR-084 §D：机检真值快照排除"自指项"——test_handoff 的 fails 与快照比对时，
+  #   若把 test_handoff 自身红算进快照 fails，会陷入"写0→⑨红→快照2→⑨红"振荡。
+  #   快照只记【外部真红】= fail_items 中非 test_handoff/交接摘要 的条数；handoff 写这个数。
+  #   SNAPSHOT_OFF=1：selftest 子进程专用，不覆盖真源快照。
+  if [ "${SNAPSHOT_OFF:-0}" != "1" ] && git rev-parse --git-dir >/dev/null 2>&1; then
+    _ext_n=0
+    for _f in "${FAIL_ITEMS[@]}"; do
+      case "$_f" in
+        *test_handoff*|*交接摘要*) : ;;
+        *) _ext_n=$((_ext_n + 1)) ;;
+      esac
+    done
+    _ext_v="$(_verdict_of "$_ext_n" "$UNKNOWNS")"
+    printf '{"verdict":"%s","fails":%d,"unknowns":%d,"fail_items_len":%d,"debts":%d,"selfref_excluded":%d}\n' \
+      "$_ext_v" "$_ext_n" "$UNKNOWNS" "$_ext_n" "$DEBTS" "$((FAILS - _ext_n))" \
       >"$(git rev-parse --git-dir)/verify_summary.json" 2>/dev/null || true
   fi
   printf '{"gate":"verify","verdict":"%s","fails":%d,"unknowns":%d,"fail_items":[' "$_v" "$FAILS" "$UNKNOWNS"
@@ -1126,6 +1261,13 @@ if [ "$SUMMARY_JSON" = "1" ]; then
   for _u in "${UNKNOWN_ITEMS[@]}"; do
     [ "$_i" -gt 0 ] && printf ','
     printf '%s' "$_u" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip(), ensure_ascii=False), end="")'
+    _i=$((_i+1))
+  done
+  printf '],"debts":%d,"debt_items":[' "$DEBTS"
+  _i=0
+  for _d in "${DEBT_ITEMS[@]}"; do
+    [ "$_i" -gt 0 ] && printf ','
+    printf '%s' "$_d" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().strip(), ensure_ascii=False), end="")'
     _i=$((_i+1))
   done
   printf ']}\n'

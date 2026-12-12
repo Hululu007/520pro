@@ -1,0 +1,37 @@
+{
+  "updated_at": "2026-12-12T09:21:51+08:00",
+  "source": "真源 /workspace/520pro 全量 bash verify.sh --summary-json 实测（fails=1 / unknowns=2 / verdict=FAIL）",
+  "note": "INSTR-084 令文称审计侧 10红/3unknown，真源实测仅 1红/2unknown；审计另 9 红属 stale clone（081/083 同型），逐条对账见 DLV-084 §卡点，不登记不存在的债（B-02/S-07）",
+  "items": [
+    {
+      "id": "BL-001",
+      "name": "push-safe 薄壳 --status 未出 PUSH VERDICT",
+      "match": "test_skill_entry 失败",
+      "kind": "judge",
+      "owner": "520",
+      "due": "2026-12-19",
+      "root_cause": "test_skill_entry.py:48 跑 push_safe.sh --status，输出被共享日志 tail 截断未命中 PUSH VERDICT 关键字；判据与薄壳输出契约失配，属判据自锁待修，不改功能本身",
+      "evidence": "verify/tests/test_skill_entry.py:48-56"
+    },
+    {
+      "id": "BL-002",
+      "name": "CODEBUDDY.md 未装（用户级模式正常）",
+      "match": "CODEBUDDY.md 未装",
+      "kind": "env",
+      "owner": "环境",
+      "due": "2026-12-31",
+      "root_cause": "用户级安装模式本就不在项目内放 CODEBUDDY.md，属 B-02 不适用/无法判定，不是失败",
+      "evidence": "verify.sh:opt() 用户级模式正常项"
+    },
+    {
+      "id": "BL-003",
+      "name": "项目级技能未装（用户级模式正常）",
+      "match": "项目级技能未装",
+      "kind": "env",
+      "owner": "环境",
+      "due": "2026-12-31",
+      "root_cause": "用户级安装模式技能装 $HOME/.codebuddy/skills，项目级 .codebuddy/skills 缺失属正常，不是失败",
+      "evidence": "verify.sh:opt() 用户级模式正常项"
+    }
+  ]
+}
