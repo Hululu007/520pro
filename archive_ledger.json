@@ -4152,6 +4152,39 @@
    "result": "ok",
    "event_ref": "commit 4395899",
    "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T23:10:51",
+   "round": "archive sop-hang.md @2f37795",
+   "artifact": "sop-hang.md",
+   "target": "🧬 520进化论/00-SOP",
+   "node_id": "nUj342wfLAW0gmTLtT86Gw",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 2f37795",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T23:10:57",
+   "round": "archive method-hang.md @2f37795",
+   "artifact": "method-hang.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "2iFYeAx47LAaygdr4c8n3D",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 2f37795",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T23:15:15",
+   "round": "archive RPT-520-20261212-CARD-HANG.md @d1d0f32",
+   "artifact": "RPT-520-20261212-CARD-HANG.md",
+   "target": "03-520Pro/01-交付单",
+   "node_id": "GbXTqjg6me2tMdRAKxyJ7N",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit d1d0f32",
+   "note": "进程侧否证+2.3G会话删除+钩子timeout，UNKNOWN如实记"
   }
  ]
 }

@@ -12,7 +12,9 @@
 
 098 到令（2026-12-13 08:40）后：**097 §3.1 被撤回**——清单真源改由审计侧出（`audit/HEADER-AUDIT-520-AUTHORITATIVE.md`，hub main，74 行），我 097 的清单降级为历史证据（保留不删）。本单改为核对：16 份标 `✗` 的 DLV 单逐份说明缺因（14 份缺 `responds_to`，其中 9 份用 `instr_sha` 等价承载；1 份 md5 对照表无 front-matter；1 份漏 ts），豁免 21 条（33−12，验存在 21/21），草案 `D-24`=0 / `D-29`=5。**口径差 5 份待审计裁**：权威按"字段存在"判 16 条，我按 D-29 §105「六字段+四枚举」判 21 条（多出 5 份 `verdict=PARTIAL`）。提交 `426555a`→`4d54443`，已推（A/B=0/0），两单已归档。途中 GitHub 链路断约 20 分钟（http=000→200 但 20s 超时），顺手修了 `push.sh --status` 只 tail 中间态导致提交链被堵的缺陷（无结论报 UNKNOWN，方法论已落库）。
 
-**下一步**：097 推闸 → 归档 DLV-097 到 03-520Pro → 交审计复核 096/097；等 D-29 报审裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
+**下一步**：施工 **INSTR-520-20261213-099**（DDL 2026-12-14 20:00，已落本仓 `docs/入单/` + 附件 A1）：①与 A1 逐行比对 74 行权威清单，差异 0 则收掉 098 的 `unknown=1`；②修 CI-005——把 `pre-commit` 里 `sync_channels.sh` / `sync_phone_directive.py` 两个写仓调用移出提交路径，只留只读检查，并给三个账本文件（病号映射表 / delivery_debt / archive_ledger）加「主题无关即 BLOCK」白名单；③计数类数据转构建期产物并 gitignore。旧账：4 条旧格式令（029–032 无 ts）处置待用户拍板；口径差 5 份（PARTIAL）待审计裁。新令若到，先 `git fetch` 看 `docs/入单/` 再开工。
+
+**本轮运行环境汇报**（无令号，自发）：界面连续 4 次停在「执行中」，实测沙箱 **0 进程**、同命令秒回、无 D/Z、无 index.lock → 进程侧**否证**；客户端卡片配对丢失不可取证记 **UNKNOWN**。处置两件：4 条 `next_anchor` 钩子补 `timeout: 10`（回滚点 `settings.json.bak-20261212`，sha256 前 16 位 `e45618577724c0ec`）；按用户指令删 2.3 GB 会话记录（留 300 行 4.8 M，**不可逆已登记**）。汇报单 `docs/交付/RPT-520-20261212-CARD-HANG.md`（提交 `d1d0f32`，归档 node `GbXTqjg6me2tMdRAKxyJ7N`）；SOP 落库 `nUj342wfLAW0gmTLtT86Gw`、方法论 `2iFYeAx47LAaygdr4c8n3D`。已推 `main=3a85bb2`（含 099 到令 merge），A/B=0/0。进度上报 **HTTP 503**（记 CANNOT）。
 
 **卡点**：镜像正例 `bash boot/install.sh` 文件全落盘、验戳打印「✓ 镜像完整 591 文件」，随后 selfcheck「全量判据」段在非 520pro 真源仓环境有 10 条既有环境红（rc=2）——未改其口径（改了即把「装不起来」洗成「不适用」）；`zhiyuan-app` 工作区 57 个 boot 文件改动未提交/推送（他人仓不越界，复测交接）；`protocol/bin/push.sh` 对账 `git fetch` 无超时（既有行为、不阻断）。
 
@@ -47,7 +49,7 @@
 
 | 级别 | 事项 | owner | next | due |
 |---|---|---|---|---|
-| P0 | 097+098 已交付：097 清单按 098 §0 降级为证据；098 核对权威清单（16 份逐份说明 / 豁免 21 / D-29 完成）。已推 `main=4d54443`（push VERDICT=PASS，A/B=0/0），DLV-097 node `VV0oS8r4jkNZIpXSzaK6Lj`、DLV-098 node `AaJKDwDgq9Yh0vZnKGGXap`（均在 03-520Pro/01-交付单） | 我 | 交审计复核 096/097/098；等裁口径差 5 份（verdict=PARTIAL：豁免 21 vs 权威 16） | 2026-12-14 20:00 |
+| P0 | 099 令已到仓（`docs/入单/INSTR-520-20261213-099.md` + A1，审计侧 API 直投，merge `3a85bb2`）：A1 对照收 unknown、CI-005 钩子写仓、计数类转构建产物。前序 097 PASS / 098 COND-PASS 已由审计 `4264406` 复核 | 我 | 按 099 §二 三项施工 + 出 `DLV-520-20261213-099.md` | 2026-12-14 20:00 |
 | ~~P0（已完成 2026-12-12）~~ | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：提交 e5ab164/90f9ef3/8e17879，fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD，已推 `main=bb9df6c`，DLV 归档 node `whCiCc9qFqwaquVPFA7bKX` | 我 | 已收口，交审计复核 | ✅ 2026-12-12 |
 | ~~P0（已完成 2026-12-12）~~ | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
 | ~~P0（已完成 2026-12-12）~~ | 090/092/089 六项（治理件入仓 / 令龄双接 / 推闸加固 / 稀疏清单 / quotepath / 收令口）：已推 main=d96ad3d，DLV-092 归档 node g3GUmMpKYPnJvxfnw7kwiD | 我 | 已收口 | ✅ 2026-12-12 |
