@@ -4218,6 +4218,17 @@
    "result": "ok",
    "event_ref": "commit 0863e7b",
    "note": "event_ref=RPT-520-20261213-PG-LOCK；核销 D-0863e7b-F06"
+  },
+  {
+   "ts": "2026-12-13T01:10:41",
+   "round": "archive 520方法论-20261213-自锁闭环.md @b5ae4d9",
+   "artifact": "520方法论-20261213-自锁闭环.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "EJrpGPBbM8eBQQ1oYAT2rr",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit b5ae4d9",
+   "note": "自锁闭环+只降接法不降判据+zsh path+清单先入仓；核销 D-0719b73/c1e6df1/6e56cd3/6050ed9/b5ae4d9-F02"
   }
  ]
 }
