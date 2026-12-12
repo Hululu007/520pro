@@ -4084,6 +4084,24 @@
    "note": "机器核销：ledger 回执已现"
   },
   {
+   "id": "D-dbf924d-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "dbf924d",
+   "commit_date": "2026-12-12",
+   "parent": "3a8c140",
+   "target_version": "",
+   "title": "Chore: 收令口补齐 RK/NOTICE 两份 + 病号计数同步",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 凭据不许留在 .git/config（scan_gitconfig 无条件复查）——hub remote 的 token 迁仓外 ~/.git-credenti",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-12",
+   "closed_by": "archive method-dbf924d.md @dbf924d @ 2026-12-12",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
    "id": "D-e5ab164-F02",
    "flow": "F02",
    "folder": "🧬 520进化论/01-方法论",

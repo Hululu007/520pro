@@ -4097,6 +4097,17 @@
    "result": "ok",
    "event_ref": "commit 74619a1",
    "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-12T22:08:10",
+   "round": "archive method-dbf924d.md @dbf924d",
+   "artifact": "method-dbf924d.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "BEwS0Xe5UCEBPxxvrhxyHh",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit dbf924d",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
   }
  ]
 }
