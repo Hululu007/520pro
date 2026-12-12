@@ -4086,6 +4086,17 @@
    "result": "ok",
    "event_ref": "commit e5ab164",
    "note": "D-e5ab164-F02 三种闸失效形态+正门修法"
+  },
+  {
+   "ts": "2026-12-12T21:50:49",
+   "round": "archive method-097.md @74619a1",
+   "artifact": "method-097.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "1bhE8mLrDW0hmCBzV1Rye8",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 74619a1",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
   }
  ]
 }

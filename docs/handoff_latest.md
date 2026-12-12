@@ -8,7 +8,9 @@
 
 **现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false）；095 三件已交付（DLV node A8xjuHvrIyCOowq7t476Pg）。本轮 INSTR-520-20261213-096 完成：①exp-cover 空卡实测 9 条红（非审计贴的 2 条）→ 7 张显式 `gate_applicable=false` + 理由（病4/8/9/13/14/方向1 注入类、病1 台账「人工必问无 selftest」），2 张 applicable 全覆盖，四种反判据 8 例回归；②镜像验戳改「自证完整」：按 `.SOURCE_STAMP.files` 591 条逐文件 sha256，不再要求上游 commit 在本仓可达；③AGENTS.md 首三行补唯一入口 + 真源归属；④顺带修 `session_evidence` 无界读（2.3GB 会话 OOM rc=137，改 Popen 流式）。提交 e5ab164/90f9ef3/8e17879；fresh clone + 隔离 HOME `install.sh` **rc=0**（自检全部通过）；镜像反例 rc=3；`JUDGE_SYNC_OK tests=72 git_head=bb9df6c15e1e stamped_files=591`。已推 `main=bb9df6c`（push rc=0；终验 NET-4 后手工 `ls-remote` 复核一致、A/B=0/0）；DLV-096 归档 node `whCiCc9qFqwaquVPFA7bKX`，方法论 node `WVeFuABNkZ0chmLdVdTGSX`。全量机检 **fails=0/unknowns=2/verdict=COND-PASS**。
 
-**下一步**：096 推闸 → 归档 DLV-096 到 03-520Pro → 交审计复核；等 D-24 四条报审请求裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
+097 完成（INSTR-520-20261213-097）：①清单改**机器生成**——`scripts/audit_delivery_headers.py` 只扫 `git ls-tree -r --name-only <rev> -- docs/交付/`，双断言（计数不等 exit 4、逐行 `cat-file -e` 不过 exit 3）+ `--selftest` 真文件过/假路拒，74=74；②草案全文 `D-24`→`D-29`（D-24=0、D-29=5 行），§五改「豁免不补头」；③`LEGACY-HEADER-EXEMPT.md` 豁免 21 条（33−12，到期 2027-03-31）；④11 个从未入库的幽灵单隔离 `/tmp/quarantine-097/`（未删、未补造）。提交 `74619a1`；方法论「审计清单只能由 git 树生成」落库 node `1bhE8mLrDW0hmCBzV1Rye8`，机器核销欠账 `D-74619a1-F02`（status=closed）。全量机检 **fails=0/unknowns=2/verdict=COND-PASS**（rc=0）。
+
+**下一步**：097 推闸 → 归档 DLV-097 到 03-520Pro → 交审计复核 096/097；等 D-29 报审裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
 
 **卡点**：镜像正例 `bash boot/install.sh` 文件全落盘、验戳打印「✓ 镜像完整 591 文件」，随后 selfcheck「全量判据」段在非 520pro 真源仓环境有 10 条既有环境红（rc=2）——未改其口径（改了即把「装不起来」洗成「不适用」）；`zhiyuan-app` 工作区 57 个 boot 文件改动未提交/推送（他人仓不越界，复测交接）；`protocol/bin/push.sh` 对账 `git fetch` 无超时（既有行为、不阻断）。
 
@@ -43,7 +45,8 @@
 
 | 级别 | 事项 | owner | next | due |
 |---|---|---|---|---|
-| P0 | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：已提交 e5ab164/90f9ef3/8e17879、fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD | 我 | 推闸 + 归档 DLV-096 到 03-520Pro + 交审计复核 | 2026-12-14 20:00 |
+| P0 | 097 清单机器重做（`git ls-tree` 74=74 + 双断言 + selftest）+ 草案 D-24→D-29 + 存量豁免 21 条：已提交 `74619a1`，方法论落库 node `1bhE8mLrDW0hmCBzV1Rye8`（`D-74619a1-F02`=closed），全量机检见 §1 | 我 | 推闸 → 归档 DLV-097 到 03-520Pro → 交审计复核 096/097 | 2026-12-14 20:00 |
+| ~~P0（已完成 2026-12-12）~~ | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：提交 e5ab164/90f9ef3/8e17879，fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD，已推 `main=bb9df6c`，DLV 归档 node `whCiCc9qFqwaquVPFA7bKX` | 我 | 已收口，交审计复核 | ✅ 2026-12-12 |
 | ~~P0（已完成 2026-12-12）~~ | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
 | ~~P0（已完成 2026-12-12）~~ | 090/092/089 六项（治理件入仓 / 令龄双接 / 推闸加固 / 稀疏清单 / quotepath / 收令口）：已推 main=d96ad3d，DLV-092 归档 node g3GUmMpKYPnJvxfnw7kwiD | 我 | 已收口 | ✅ 2026-12-12 |
 | P1 | INSTR-085~088 审计整改：085 已完成并推送；086 worker 观察缺日志/账本；087/088 缺 718 仓 | 我 | 向审计取得四张令正文、718 仓路径与 worker 运行账本后补证 | 2026-12-13 12:00 |
