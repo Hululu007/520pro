@@ -14,14 +14,27 @@
 只查"是否过期/是否缺项"，不查文字质量——那机器判不了（三态不标注就是骗自己）。
 用法：python3 verify/tests/test_handoff.py
 """
+import datetime
 import json
 import os
 import re
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-H = os.path.join(REPO, 'docs', 'handoff_latest.md')
+# HANDOFF_PATH 仅用于 selftest 造假样本（正反例），默认仍走真源
+H = os.environ.get('HANDOFF_PATH') or os.path.join(REPO, 'docs', 'handoff_latest.md')
 FAIL, PASS = [], []
+
+# ⑦ 允许出现的仓身份只认 ENV_ID.json 的 env_id；其它仓身份串位即红（INSTR-083 §6.1）
+FOREIGN_IDS = ('netdisk-app-dev', 'zhiyuan-app-main', 'appv2-main', 'netdisk-app')
+
+
+def _env_id():
+    try:
+        return str(json.load(open(os.path.join(REPO, 'ENV_ID.json'),
+                                  encoding='utf-8')).get('env_id') or '')
+    except Exception:
+        return ''
 
 
 def check(name, cond, detail=''):
@@ -156,6 +169,52 @@ def main():
         mver = ''
     check(f'MANIFEST.version 与 VERSION 一致（{mver} vs {ver}）', bool(mver) and mver == ver,
           '分发元数据过期：装的人会看到旧版本号')
+
+    # ⑦（INSTR-083 §6.1）：§1 首屏身份必须是本仓 ENV_ID.json 的 env_id；他仓身份串位即红
+    eid = _env_id()
+    seg1 = seg
+    check(f'⑦ handoff §1 身份一致（本仓={eid}）', bool(eid) and eid in seg1,
+          '§1 未出现本仓 env_id；接手会按他仓身份干活')
+    foreign_found = [f for f in FOREIGN_IDS if f in seg1]
+    check('⑦ handoff §1 无他仓身份串位', not foreign_found,
+          f'§1 出现他仓身份 {foreign_found}')
+
+    # ⑧（INSTR-083 §6.1）：现状段的「快照 YYYY-MM-DD」标记距今天 >7 天即红。
+    # 只认专用标记，不扫下一步的任务期限日期——否则把现状改旧、下一步留新照样假绿（反例实测）。
+    snap = re.search(r'快照\s*(\d{4}-\d{2}-\d{2})', seg1)
+    fresh = False
+    if snap:
+        try:
+            fresh = 0 <= (datetime.date.today() - datetime.date.fromisoformat(snap.group(1))).days <= 7
+        except ValueError:
+            pass
+    check('⑧ handoff 现状快照日期在 7 天内', fresh,
+          f'快照标记={snap.group(1) if snap else "缺失"}：开局地图过期或缺失')
+
+    # ⑨（INSTR-083 §6.1）：fails 数须机检写入、verdict 自洽；手写 PASS=红
+    tri = re.search(r'fails=(\d+)\s*/\s*unknowns=(\d+)\s*/\s*verdict=(PASS|COND-PASS|FAIL)', seg1)
+    if tri:
+        f_n, u_n, v = int(tri.group(1)), int(tri.group(2)), tri.group(3)
+        expect = 'FAIL' if f_n > 0 else ('COND-PASS' if u_n > 0 else 'PASS')
+        check(f'⑨ handoff verdict 自洽（写 {v} / 应 {expect}）', v == expect,
+              f'fails={f_n}/unknowns={u_n} 时 verdict 应为 {expect}，手写假绿=红')
+        # 与机检真值快照比对（verify.sh --summary-json 落 .git/verify_summary.json）。
+        # 快照缺失（干净检出未跑 summary）=无法判定，不冒充通过也不置红（B-02）。
+        snap_path = os.path.join(REPO, '.git', 'verify_summary.json')
+        if os.path.exists(snap_path):
+            try:
+                truth = json.load(open(snap_path, encoding='utf-8'))
+                same = (f_n == truth['fails'] and u_n == truth['unknowns'] and v == truth['verdict'])
+                check(f'⑨ handoff 三元组==机检实数（{f_n}/{u_n}/{v} vs '
+                      f'{truth["fails"]}/{truth["unknowns"]}/{truth["verdict"]}）', same,
+                      'handoff 手写数与 verify --summary-json 机检实数不符（R-14）')
+            except Exception as ex:
+                check('⑨ 机检真值快照可读', False, f'snapshot 损坏：{type(ex).__name__}')
+        else:
+            print('  · ⑨ 机检真值快照缺失（.git/verify_summary.json）——无法判定，先跑 verify --summary-json')
+    else:
+        check('⑨ handoff §1 有 fails/unknowns/verdict 三元组', False,
+              '缺机检三元组：R-14 禁手写 0✗')
 
     check('含"先跑自检"的提醒', 'verify.sh' in body)
     check_handoff_pointers()

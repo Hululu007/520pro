@@ -1,8 +1,8 @@
 {
  "plan_version": "v5.2",
  "next": "DLV-520-20261210-901 四项补正已交（commit/parent错位+回滚点自指+副本归一化PASS+台账与v1.41），待审计 RV-520-20261210-002 复核收口",
- "updated_at": "2026-12-11T01:02+08:00",
- "updated_by": "netdisk-app-dev",
+ "updated_at": "2026-12-12T09:10+08:00",
+ "updated_by": "520pro-main",
  "items": {
   "P0-0a": {
    "status": "PASS",
@@ -133,7 +133,7 @@
   "DLV-520-20261210-901": {
    "status": "PARTIAL_FIXED",
    "evidence": "DLV-520-20261210-901 【七】四项补正 + copy_norm PASS 97755378 + 回滚演练 tag->fa44a49",
-   "by": "netdisk-app-dev",
+   "by": "520pro-main",
    "at": "2026-12-10T15:35+08:00",
    "rv": "RV-520-20261210-002 退回4项已补，待复核收口"
   }
@@ -174,7 +174,7 @@
    "commit": "PENDING(precommit:历史037/043/044个人路径阻塞,未绕闸)",
    "responds_to": "用户令2026-12-10「两个阻塞已解,照原样跑」",
    "updated_at": "2026-12-10T23:30+08:00",
-   "next": "用户侧真开新会话确认🪪520pro-main;容器根/workspace串netdisk-app-dev待修;提交闸待历史单卫生处置"
+   "next": "新会话已确认🪪520pro-main(ENV_ID.json);提交闸待历史单卫生处置"
   },
   {
    "dlv_id": "DLV-520-20261211-052",

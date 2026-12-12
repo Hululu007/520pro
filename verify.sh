@@ -1107,6 +1107,13 @@ echo "============================================"
 printf '汇总：✓ 通过 ／ ✗ 失败 %d ／ · 不适用或无法判定 %d\n' "$FAILS" "$UNKNOWNS"
 if [ "$SUMMARY_JSON" = "1" ]; then
   _v="$(_verdict_of "$FAILS" "$UNKNOWNS")"
+  # ★ INSTR-083 §6.1⑨（R-14 执行面）：机检真值快照落 .git/（不入版本库），
+  #   供 test_handoff.py 比对 handoff 手写数是否 == 机检实数（防"全手写 0✗/PASS"假绿）。
+  #   与 delivery_probe_state.json 同一先例：游标/快照属本地，不污染账本与工作区。
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    printf '{"verdict":"%s","fails":%d,"unknowns":%d}\n' "$_v" "$FAILS" "$UNKNOWNS" \
+      >"$(git rev-parse --git-dir)/verify_summary.json" 2>/dev/null || true
+  fi
   printf '{"gate":"verify","verdict":"%s","fails":%d,"unknowns":%d,"fail_items":[' "$_v" "$FAILS" "$UNKNOWNS"
   _i=0
   for _f in "${FAIL_ITEMS[@]}"; do

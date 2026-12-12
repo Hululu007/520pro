@@ -6,9 +6,9 @@
 
 ## 1. 当前主线（三句：现状 / 下一步 / 卡点）
 
-**现状**：VERSION=0.8.92-dev（release=false，基线 tag `520/v0.8.91^{}`=5779dda，R-13 堵"tag 后未升版仍 PASS"）；统一推闸 v2 落 `~/.codebuddy/push.sh`，旧 git_push_safe/pre-push 全量 verify 退役（推闸 v2）；`bash verify.sh --summary-json` 实跑 **fails=0 / unknowns=2 / verdict=PASS**（抄自全量实数，R-14 禁手写 0✗；unknowns=印记一致无 boot_commit + 环境项，exp-cover 3 条为提醒级不计 FAILS）；P0-0c C 项 settings 入包已划掉（R-17②）；test_env_anchor 病15第19例写死静态路径改临时 fixture（R-14，判据换、env_anchor 实现未动）。
+**现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false，基线 tag `520/v0.8.91^{}`=5779dda，R-13 堵"tag 后未升版仍 PASS"）；统一推闸 v2 落 `~/.codebuddy/push.sh`，旧 git_push_safe/pre-push 全量 verify 退役（推闸 v2）；`bash verify.sh --summary-json` 实跑 **fails=0 / unknowns=2 / verdict=COND-PASS**（抄自全量机检实数，R-14 禁手写 0✗；fails=0 且 unknowns=2 → verdict 必为 COND-PASS，写 PASS 即不自洽假绿；unknowns=印记一致无 boot_commit + 环境项，exp-cover 9 条为提醒级不计 FAILS）；P0-0c C 项 settings 入包已划掉（R-17②）；test_env_anchor 病15第19例写死静态路径改临时 fixture（R-14，判据换、env_anchor 实现未动）。
 
-**下一步**：接中枢 v1.1，写 `inbox/520/DLV-520-20261208-001`（六段+P0-0c 四件原文搬运）；P0-1 开工前先跑 `bash protocol/bin/dlv.sh enter 520 <520pro仓路径>`，首屏领先/落后两数原样抄进单第一段。
+**下一步**：接 INSTR-520-20261212-083（清 6+追加⑦⑧⑨ 类红、交 DLV-083，期限 2026-12-12 18:00）；真源 `verify.sh --repo-only` FAILS=0/UNKNOWNS=0、pre-commit 干净 staged 实跑 rc=0，审计 9 红属 stale clone（081 同型），逐条对账证据入 DLV-083。
 
 **卡点**：云函数写侧 503（P0 补报 + `__probe_readonly__` 假卡作废均未成功，记 CANNOT）；C 项 settings 入包已划掉（R-17②：本仓不做，真实落点在 zhiyuan-app）；hub 接入由 iAn 侧施工中，520 只写 `inbox/520`（钥匙待下发）。
 
