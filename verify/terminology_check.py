@@ -54,6 +54,11 @@ REPO_PREFIXES = ('verify/', '通用层/', '能力层/', 'docs/', 'scripts/', '�
 _RUNTIME_REASON = ('运行时生成/本机私产：install.sh 的 RUNTIME_FILES 明示不随分发；'
                    '干净 clone 里不存在是正常的，不是断链（2026-11-12 干净仓自检暴露）')
 EXEMPT = {
+    # B 类交付正本：原在 520pro 仓，因 M7 存量卫生行被 secret_scan 合法拦为 ?? 未入跟踪；
+    # 正本在 hub inbox/520 完整存在（sha256 b7b9da87cc5a8a21 与磁盘件一致，058:32 已取证）。
+    # 干净 clone 缺它是合法拦截的结果，不是文档断链（2026-12-12 审计 13 红对账坐实）。
+    'docs/交付/DLV-520-20261211-053.md':
+        'B 类交付正本在 hub inbox/520（sha256 b7b9da87… 对齐），本仓被 secret_scan 存量卫生闸合法拦为 ??；058:32 引用它属跨仓正本引用，非本仓断链',
     'scripts/activity_log.json':
         '运行时生成（probe.py 首次采样时创建，A_LOG=SELF_DIR/activity_log.json）；本机私产不入 git',
     'verify/model_handover.py':
