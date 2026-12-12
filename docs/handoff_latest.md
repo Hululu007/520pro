@@ -14,7 +14,7 @@
 
 **下一步**：施工 **INSTR-520-20261213-099**（DDL 2026-12-14 20:00，已落本仓 `docs/入单/` + 附件 A1）：①与 A1 逐行比对 74 行权威清单，差异 0 则收掉 098 的 `unknown=1`；②修 CI-005——把 `pre-commit` 里 `sync_channels.sh` / `sync_phone_directive.py` 两个写仓调用移出提交路径，只留只读检查，并给三个账本文件（病号映射表 / delivery_debt / archive_ledger）加「主题无关即 BLOCK」白名单；③计数类数据转构建期产物并 gitignore。旧账：4 条旧格式令（029–032 无 ts）处置待用户拍板；口径差 5 份（PARTIAL）待审计裁。新令若到，先 `git fetch` 看 `docs/入单/` 再开工。
 
-**本轮运行环境汇报**（无令号，自发）：界面连续 4 次停在「执行中」，实测沙箱 **0 进程**、同命令秒回、无 D/Z、无 index.lock → 进程侧**否证**；客户端卡片配对丢失不可取证记 **UNKNOWN**。处置两件：4 条 `next_anchor` 钩子补 `timeout: 10`（回滚点 `settings.json.bak-20261212`，sha256 前 16 位 `e45618577724c0ec`）；按用户指令删 2.3 GB 会话记录（留 300 行 4.8 M，**不可逆已登记**）。汇报单 `docs/交付/RPT-520-20261212-CARD-HANG.md`（提交 `d1d0f32`，归档 node `GbXTqjg6me2tMdRAKxyJ7N`）；SOP 落库 `nUj342wfLAW0gmTLtT86Gw`、方法论 `2iFYeAx47LAaygdr4c8n3D`。已推 `main=3a85bb2`（含 099 到令 merge），A/B=0/0。进度上报 **HTTP 503**（记 CANNOT）。
+**本轮运行环境汇报（2026-12-13 00:20 复议，修订前一版）**：前一版判「进程否证 + 整体 UNKNOWN」**不完整**——本轮真子进程 6 组正反验证，根因钉在 `hooks/parallel_guard.py` 单向棘轮（违规 `blocks+1`、合规只 `-1`，阈值每级 `-2`）：典型施工 120 次调用被拒 **59 次（49%）**，合法链 `ls→Read→Edit→跑测试→看日志` 被拦 2 次（含 Read）；state 实查 `blocks=7, last_block_at 00:03:58` 与报障窗口重合（前一版漏读该文件）。现行回归 **10/10 全绿** = 只覆盖首档的假绿（`test_parallel_guard.py:80`）。方案四层，量化：现行 49% → 固定阈值 18% → 降级为提示 0%。汇报单 `docs/交付/RPT-520-20261213-PG-LOCK.md`（提交 `0863e7b`，库 node `foJpNRYVQdY4f3H5n8lYX0`），方法论 `jQDKNvMyA5eMcTeAmE0PLM`、判例 `kBKc1P0xfanrFqTG3WAPmn`，台账补病79。**等用户点头改闸**（4 文件 + `install.sh` 全队分发）；进度上报 HTTP 503（记 CANNOT）。
 
 **卡点**：镜像正例 `bash boot/install.sh` 文件全落盘、验戳打印「✓ 镜像完整 591 文件」，随后 selfcheck「全量判据」段在非 520pro 真源仓环境有 10 条既有环境红（rc=2）——未改其口径（改了即把「装不起来」洗成「不适用」）；`zhiyuan-app` 工作区 57 个 boot 文件改动未提交/推送（他人仓不越界，复测交接）；`protocol/bin/push.sh` 对账 `git fetch` 无超时（既有行为、不阻断）。
 
