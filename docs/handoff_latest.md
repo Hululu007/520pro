@@ -12,7 +12,15 @@
 
 098 到令（2026-12-13 08:40）后：**097 §3.1 被撤回**——清单真源改由审计侧出（`audit/HEADER-AUDIT-520-AUTHORITATIVE.md`，hub main，74 行），我 097 的清单降级为历史证据（保留不删）。本单改为核对：16 份标 `✗` 的 DLV 单逐份说明缺因（14 份缺 `responds_to`，其中 9 份用 `instr_sha` 等价承载；1 份 md5 对照表无 front-matter；1 份漏 ts），豁免 21 条（33−12，验存在 21/21），草案 `D-24`=0 / `D-29`=5。**口径差 5 份待审计裁**：权威按"字段存在"判 16 条，我按 D-29 §105「六字段+四枚举」判 21 条（多出 5 份 `verdict=PARTIAL`）。提交 `426555a`→`4d54443`，已推（A/B=0/0），两单已归档。途中 GitHub 链路断约 20 分钟（http=000→200 但 20s 超时），顺手修了 `push.sh --status` 只 tail 中间态导致提交链被堵的缺陷（无结论报 UNKNOWN，方法论已落库）。
 
-**下一步**：施工 **INSTR-520-20261213-099**（DDL 2026-12-14 20:00，已落本仓 `docs/入单/` + 附件 A1）：①与 A1 逐行比对 74 行权威清单，差异 0 则收掉 098 的 `unknown=1`；②修 CI-005——把 `pre-commit` 里 `sync_channels.sh` / `sync_phone_directive.py` 两个写仓调用移出提交路径，只留只读检查，并给三个账本文件（病号映射表 / delivery_debt / archive_ledger）加「主题无关即 BLOCK」白名单；③计数类数据转构建期产物并 gitignore。旧账：4 条旧格式令（029–032 无 ts）处置待用户拍板；口径差 5 份（PARTIAL）待审计裁。新令若到，先 `git fetch` 看 `docs/入单/` 再开工。
+099 / 101R / 102 三单完成（2026-12-13 01:30 同轮）：
+
+- **099 R1 任务1+2（同笔 `6e56cd3`）**：`verify.sh` 欠账段 `no`→`warn`（`gate_archive_ledger.py` 一行未动，单跑仍 rc=2）；`pre-commit` 两个写仓调用改 `--check` 只读、删掉 `git add`、新增账本白名单（三账本与业务同批 → BLOCK）。验证：造假欠账 `D-FAKE-099R1` → gate rc=2 且 verify rc=0；改前 `verify.sh.bak` 同场景 rc=2。三笔提交 `name-only` 无交叉夹带。
+- **099 任务3 A1 对照（`fac2e7f`）**：`ls-tree` 74=74、明细 66=66、文件集合双向差集为空；判定差 **16 条全为口径差**——8 条 `verdict: PARTIAL`（我判 ✗，A1 判"字段存在"）、8 条非交付单不适用五字段。逐条列表＋`grep` 取证。DLV-099 判 **COND-PASS**。
+- **101R 清盘（`b5ae4d9` + `b79a576`）**：183 件留 8 删 175，**12G → 481M**；清单先入仓再删，KEEP md5 复核 8/8 一致，两个他人工作区目录未动（越界为零，X6 已验）。
+- **102 装机自证（`6252710`）**：干净 clone + 隔离 HOME，HEAD `b778f8e` / 2026-12-13 01:17:58，**INSTALL_RC=0**，汇总「自检：全部通过」；两条 `list-user-spaces` 标 `[环境]`（隔离 HOME 无 library 授权）。对照审计侧 `6a27851` rc=1 的自锁已拆。
+- 附带：`secret_scan.baseline` 登记 20 行（101/101R 原文 `/workspace` 路径，历史档案）；方法论「自锁闭环」落库 node `EJrpGPBbM8eBQQ1oYAT2rr`，落库欠账 open 0；`push.sh` 探活改 `ls-remote` 后三次推送均 1~2 次成功。
+
+**下一步**：把 099 / 101R / 102 三单交审计复核（hub inbox 无写权时走资料库 03-520Pro + D-07c）；等审计裁定「口径差 16 条」与 DLV-099 的 COND-PASS。旧账：4 条旧格式令（029–032 无 ts）待用户拍板；`parallel_guard` 单向棘轮改法仍等点头（`RPT-520-20261213-PG-LOCK`）。新令若到，先 `git fetch` 看 `docs/入单/` 再开工。
 
 **本轮运行环境汇报（2026-12-13 00:20 复议，修订前一版）**：前一版判「进程否证 + 整体 UNKNOWN」**不完整**——本轮真子进程 6 组正反验证，根因钉在 `hooks/parallel_guard.py` 单向棘轮（违规 `blocks+1`、合规只 `-1`，阈值每级 `-2`）：典型施工 120 次调用被拒 **59 次（49%）**，合法链 `ls→Read→Edit→跑测试→看日志` 被拦 2 次（含 Read）；state 实查 `blocks=7, last_block_at 00:03:58` 与报障窗口重合（前一版漏读该文件）。现行回归 **10/10 全绿** = 只覆盖首档的假绿（`test_parallel_guard.py:80`）。方案四层，量化：现行 49% → 固定阈值 18% → 降级为提示 0%。汇报单 `docs/交付/RPT-520-20261213-PG-LOCK.md`（提交 `0863e7b`，库 node `foJpNRYVQdY4f3H5n8lYX0`），方法论 `jQDKNvMyA5eMcTeAmE0PLM`、判例 `kBKc1P0xfanrFqTG3WAPmn`，台账补病79。**等用户点头改闸**（4 文件 + `install.sh` 全队分发）；进度上报 HTTP 503（记 CANNOT）。
 
@@ -49,7 +57,7 @@
 
 | 级别 | 事项 | owner | next | due |
 |---|---|---|---|---|
-| P0 | 099 令已到仓（`docs/入单/INSTR-520-20261213-099.md` + A1，审计侧 API 直投，merge `3a85bb2`）：A1 对照收 unknown、CI-005 钩子写仓、计数类转构建产物。前序 097 PASS / 098 COND-PASS 已由审计 `4264406` 复核 | 我 | 按 099 §二 三项施工 + 出 `DLV-520-20261213-099.md` | 2026-12-14 20:00 |
+| P0 | 099 / 101R / 102 三单已交付：099 COND-PASS（`fac2e7f`）、101R PASS（`b79a576`）、102 PASS（`6252710`） | 我 | 交审计复核（资料库 03-520Pro + hub 通道），跟进「口径差 16 条」与 COND-PASS 裁定 | 2026-12-15 20:00 |
 | ~~P0（已完成 2026-12-12）~~ | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：提交 e5ab164/90f9ef3/8e17879，fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD，已推 `main=bb9df6c`，DLV 归档 node `whCiCc9qFqwaquVPFA7bKX` | 我 | 已收口，交审计复核 | ✅ 2026-12-12 |
 | ~~P0（已完成 2026-12-12）~~ | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
 | ~~P0（已完成 2026-12-12）~~ | 090/092/089 六项（治理件入仓 / 令龄双接 / 推闸加固 / 稀疏清单 / quotepath / 收令口）：已推 main=d96ad3d，DLV-092 归档 node g3GUmMpKYPnJvxfnw7kwiD | 我 | 已收口 | ✅ 2026-12-12 |
