@@ -4185,6 +4185,39 @@
    "result": "ok",
    "event_ref": "commit d1d0f32",
    "note": "进程侧否证+2.3G会话删除+钩子timeout，UNKNOWN如实记"
+  },
+  {
+   "ts": "2026-12-12T23:29:40",
+   "round": "archive method-ledger.md @6a27851",
+   "artifact": "method-ledger.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "MAwLkukWCvUDx7c30LTsJt",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 6a27851",
+   "note": "archive 正门写入（v2.8.0 起自动回执）"
+  },
+  {
+   "ts": "2026-12-13T00:23:52",
+   "round": "archive 520方法论-20261213-单向棘轮与假绿判据.md @0863e7b",
+   "artifact": "520方法论-20261213-单向棘轮与假绿判据.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "jQDKNvMyA5eMcTeAmE0PLM",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 0863e7b",
+   "note": "单向棘轮形态+假绿判据；核销 D-0863e7b-F02"
+  },
+  {
+   "ts": "2026-12-13T00:23:56",
+   "round": "archive 520判例-20261213-并行闸棘轮.md @0863e7b",
+   "artifact": "520判例-20261213-并行闸棘轮.md",
+   "target": "🧬 520进化论/05-复盘与判例",
+   "node_id": "kBKc1P0xfanrFqTG3WAPmn",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 0863e7b",
+   "note": "event_ref=RPT-520-20261213-PG-LOCK；核销 D-0863e7b-F06"
   }
  ]
 }

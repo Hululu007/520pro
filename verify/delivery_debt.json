@@ -7,7 +7,7 @@
   "waived_until": "豁免期限 YYYY-MM-DD，到期自动转 open"
  },
  "version": "1.0.0",
- "updated": "2026-12-12",
+ "updated": "2026-12-13",
  "thresholds": {
   "red_age_commits": 3,
   "waive_max_days": 90
@@ -4084,6 +4084,24 @@
    "note": "机器核销：ledger 回执已现"
   },
   {
+   "id": "D-6a27851-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "6a27851",
+   "commit_date": "2026-12-12",
+   "parent": "3a85bb2",
+   "target_version": "",
+   "title": "Chore: 账本同步 + 交接切 099（RPT 汇报已推 3a85bb2）",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 账本类改动必须自成一笔并写明来源，否则会以「与主题无关的夹带」形态被 099 CI-005 判红",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-12",
+   "closed_by": "archive method-ledger.md @6a27851 @ 2026-12-12",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
    "id": "D-74619a1-F02",
    "flow": "F02",
    "folder": "🧬 520进化论/01-方法论",
@@ -4208,6 +4226,60 @@
    "closed_by": "archive 520方法论-20261212-空默认假绿是被兜底分支吞掉.md @e9ee126 @ 2026-12-12",
    "waived_until": "",
    "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-0863e7b-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "0863e7b",
+   "commit_date": "2026-12-13",
+   "parent": "6a27851",
+   "target_version": "",
+   "title": "RPT: 并行闸单向棘轮验证单（RPT-520-20261213-PG-LOCK）",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 病79（第1次）：惩罚与回退不对称的单向棘轮，判据只覆盖首档致假绿；台账已补病79",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-13",
+   "closed_by": "archive 520方法论-20261213-单向棘轮与假绿判据.md @0863e7b @ 2026-12-13",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-0863e7b-F06",
+   "flow": "F06",
+   "folder": "🧬 520进化论/05-复盘与判例",
+   "commit": "0863e7b",
+   "commit_date": "2026-12-13",
+   "parent": "6a27851",
+   "target_version": "",
+   "title": "RPT: 并行闸单向棘轮验证单（RPT-520-20261213-PG-LOCK）",
+   "expect": "判例文档（含事件指针 event_ref）",
+   "evidence": "改动文件: docs/通病台账.md",
+   "status": "closed",
+   "age_commits": 0,
+   "first_seen": "2026-12-13",
+   "closed_by": "archive 520判例-20261213-并行闸棘轮.md @0863e7b @ 2026-12-13",
+   "waived_until": "",
+   "note": "机器核销：ledger 回执已现"
+  },
+  {
+   "id": "D-c1e6df1-F02",
+   "flow": "F02",
+   "folder": "🧬 520进化论/01-方法论",
+   "commit": "c1e6df1",
+   "commit_date": "2026-12-13",
+   "parent": "edb7415",
+   "target_version": "",
+   "title": "push: 探活改 ls-remote 真端点，不再一击判死(归因误诊修)",
+   "expect": "方法论条目（形态+修法+实例坐标）",
+   "evidence": "Lesson: 探活打网页≠测 git 端点；探活排在 fetch 之前，会把「该 merge 落后 n」误诊成「网断」，误诊与放行同责",
+   "status": "open",
+   "age_commits": 0,
+   "first_seen": "2026-12-13",
+   "closed_by": "",
+   "waived_until": "",
+   "note": ""
   }
  ]
 }
