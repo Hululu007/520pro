@@ -4075,6 +4075,17 @@
    "result": "ok",
    "event_ref": "commit 29680d9",
    "note": "D-29680d9-F02 转档覆盖映射+草案不碰正文+清单只诊断"
+  },
+  {
+   "ts": "2026-12-12T21:25:01",
+   "round": "archive method-096.md @e5ab164",
+   "artifact": "method-096.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "WVeFuABNkZ0chmLdVdTGSX",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit e5ab164",
+   "note": "D-e5ab164-F02 三种闸失效形态+正门修法"
   }
  ]
 }

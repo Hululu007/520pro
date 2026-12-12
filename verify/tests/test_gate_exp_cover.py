@@ -74,7 +74,7 @@ ck('反②：声明不适用但缺 gate_exempt_reason → 红', rc == 1 and 'gat
 
 # 反例③：applicable 卡删空 symptoms
 mp = mk(gate_applicable=True, gate_exempt_reason='',
-        symptoms=['判据夹具 mock 掉含补丁函数或只用默认约定名→元变异注掉补丁也不红=假绿'],
+        symptoms=['白名单判据用子串匹配 FIELDS，WIPED_FIELDS 仍含子串致坏实现假绿'],
         guard='verify/tests/test_probe_monitor_fp.py')
 rc0, out0 = run(mp)
 ck('正：applicable 卡有可命中 symptoms + 可跑 guard → rc=0', rc0 == 0, out0)
@@ -85,7 +85,7 @@ ck('反③：applicable 卡 symptoms 删空 → 红', rc == 1 and '无 symptoms'
 
 # 反例④：guard 指向不存在的 .py
 mp = mk(gate_applicable=True, gate_exempt_reason='',
-        symptoms=['判据夹具 mock 掉含补丁函数或只用默认约定名→元变异注掉补丁也不红=假绿'],
+        symptoms=['白名单判据用子串匹配 FIELDS，WIPED_FIELDS 仍含子串致坏实现假绿'],
         guard='verify/tests/__no_such_gate__.py')
 rc, out = run(mp)
 ck('反④：guard 指向不存在的 .py → 可跑比例红', rc == 1 and '可跑比例' in out, out)

@@ -98,7 +98,7 @@ def check(mp=None, today=None):
     for y in yellows:
         print('  ⚠ [exp-cover] ' + y)
     if exempt:
-        print('  · [exp-cover] 不适用 %d 张（gate_applicable=false，注入类由 next_anchor 提示注入）：%s'
+        print('  · [exp-cover] 不适用 %d 张（gate_applicable=false 显式豁免，非脚本闸对象）：%s'
               % (len(exempt), '、'.join(str(x.get('id')) for x in exempt)))
     if not reds:
         print('  ✓ [exp-cover] applicable %d 张全覆盖 / counters 对齐 / guard 全可跑%s'

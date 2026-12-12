@@ -18,10 +18,9 @@
    "name": "检查器自指",
    "fix": "计数与匹配必须排除自身，先跑零违例基线",
    "destination": "闸化",
-   "guard": "verify/gate_scan.py 零违例基线",
-   "symptoms": [
-    "判据假注册表经 sys.modules 缓存读真模块，计数与匹配把自己算进去致假绿/假红"
-   ],
+   "guard": "verify/gate_scan.py 零违例基线（人工必问·无 selftest）",
+   "gate_applicable": false,
+   "gate_exempt_reason": "本卡暂不登记闸化（docs/通病台账.md §病1：保留 yellow、人工必问、secret_scan/ledger_laws 均无 selftest）；无可被 gate 命中的已验证症状，故不适用经验闸（INSTR-096 §1.1 判不适用）",
    "tags": [
     "判据",
     "报数"
@@ -153,7 +152,7 @@
     "G7 正则按文本词匹配 sleep 误拦 echo sleep 240，识别范围（整条文本）宽于对象范围（命令起始位）",
     "G3"
    ],
-   "seen": 267
+   "seen": 269
   },
   {
    "id": "方向1",
@@ -174,7 +173,7 @@
    "id": "病75",
    "name": "判据夹具假绿（mock掉含补丁函数/只用约定名）",
    "symptoms": [
-    "判据夹具 mock 掉含补丁函数或只用默认约定名→元变异注掉补丁也不红=假绿"
+    "白名单判据用子串匹配 FIELDS，WIPED_FIELDS 仍含子串致坏实现假绿"
    ],
    "fix": "元变异注掉补丁必红；夹具真跑含补丁函数+覆盖非约定名分支",
    "destination": "闸化",
