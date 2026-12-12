@@ -6,11 +6,11 @@
 
 ## 1. 当前主线（三句：现状 / 下一步 / 卡点）
 
-**现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false）；092/093/094 均已推并归档（DLV-092R node W5FNQGrYUyj28HPUZX341y / 093 node ZNisg14DOUMOKEcTsJUk6O / 094 node y1KkDqNg9oTb510b57MDkT）；本轮 INSTR-520-20261213-095 三件已完成：①8 张经验卡 L-011…L-018（三篇 12 条目→8 卡，覆盖映射无遗漏，含合并理由）②头部六字段草案 D-24（定义表 + 3 个反例 + 机检口径，未改 DELIVERY-RULES 正文）③本仓 72 文件格式清单（41 单：六字段齐 25 / 缺 responds_to 14 / 六字段全缺 1 / 缺 ts 1）。提交 29680d9 + 0b530ae，远端 main=0b530ae，A/B=0/0；DLV 归档 node A8xjuHvrIyCOowq7t476Pg，方法论落库 node JjLYp2DLcpoqWul7nz6P94。全量机检 **fails=0/unknowns=2/verdict=COND-PASS**（2 unknown 为用户级模式未装，不冒充绿）。推闸遇 github.com 主页探活 NET-1 超时：ls-remote rc=0 + api.github.com HTTP=200 双证可达，用 GIT_PROBE_URL 覆盖探活目标、SELFCHECK_CMD 显式给自检命令后 PASS（未改推闸代码）。
+**现状**（快照 2026-12-12；身份 env_id=520pro-main，据 ENV_ID.json）：VERSION=0.8.92-dev（release=false）；095 三件已交付（DLV node A8xjuHvrIyCOowq7t476Pg）。本轮 INSTR-520-20261213-096 完成：①exp-cover 空卡实测 9 条红（非审计贴的 2 条）→ 7 张显式 `gate_applicable=false` + 理由（病4/8/9/13/14/方向1 注入类、病1 台账「人工必问无 selftest」），2 张 applicable 全覆盖，四种反判据 8 例回归；②镜像验戳改「自证完整」：按 `.SOURCE_STAMP.files` 591 条逐文件 sha256，不再要求上游 commit 在本仓可达；③AGENTS.md 首三行补唯一入口 + 真源归属；④顺带修 `session_evidence` 无界读（2.3GB 会话 OOM rc=137，改 Popen 流式）。提交 e5ab164/90f9ef3/8e17879；fresh clone + 隔离 HOME `install.sh` **rc=0**（自检全部通过）；镜像反例 rc=3；`JUDGE_SYNC_OK tests=72 git_head=8e17879891a4 stamped_files=591`。全量机检 **fails=0/unknowns=2/verdict=COND-PASS**。
 
-**下一步**：095 三件已推已归档 → 交审计复核；等 D-24 四条报审请求裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
+**下一步**：096 推闸 → 归档 DLV-096 到 03-520Pro → 交审计复核；等 D-24 四条报审请求裁决；4 条旧格式令（INSTR-20261210-029/030/031/032 无 front-matter ts）处置待用户拍板（补 ts 重投 or 书面作废，禁擅自兜底）。新令若到，先 git fetch 看 docs/入单/ 再开工。
 
-**卡点**：fresh-clone 端到端未实跑（记 UNKNOWN，不冒充通过）；`protocol/bin/push.sh` 对账 `git fetch` 无超时（既有行为，待办、不阻断）；090/092/089 原令 T 编号与裁定口述有错位，已在 DLV-092 §零-2 逐条如实校正。
+**卡点**：镜像正例 `bash boot/install.sh` 文件全落盘、验戳打印「✓ 镜像完整 591 文件」，随后 selfcheck「全量判据」段在非 520pro 真源仓环境有 10 条既有环境红（rc=2）——未改其口径（改了即把「装不起来」洗成「不适用」）；`zhiyuan-app` 工作区 57 个 boot 文件改动未提交/推送（他人仓不越界，复测交接）；`protocol/bin/push.sh` 对账 `git fetch` 无超时（既有行为、不阻断）。
 
 ## 2. 版本与位置
 
@@ -43,7 +43,8 @@
 
 | 级别 | 事项 | owner | next | due |
 |---|---|---|---|---|
-| P0 | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
+| P0 | 096 exp-cover 不适用 + 镜像验戳自证 + 入口声明：已提交 e5ab164/90f9ef3/8e17879、fresh clone install rc=0、镜像反例 rc=3、sync 戳==HEAD | 我 | 推闸 + 归档 DLV-096 到 03-520Pro + 交审计复核 | 2026-12-14 20:00 |
+| ~~P0（已完成 2026-12-12）~~ | 095 溯源三件（8 卡 / 六字段草案 / 72 文件清单）：已推 main=0b530ae、A/B=0/0、DLV 归档 node A8xjuHvrIyCOowq7t476Pg | 我 | 交审计复核 095 + D-24 四条报审请求待裁决 | 2026-12-15 12:00 |
 | ~~P0（已完成 2026-12-12）~~ | 090/092/089 六项（治理件入仓 / 令龄双接 / 推闸加固 / 稀疏清单 / quotepath / 收令口）：已推 main=d96ad3d，DLV-092 归档 node g3GUmMpKYPnJvxfnw7kwiD | 我 | 已收口 | ✅ 2026-12-12 |
 | P1 | INSTR-085~088 审计整改：085 已完成并推送；086 worker 观察缺日志/账本；087/088 缺 718 仓 | 我 | 向审计取得四张令正文、718 仓路径与 worker 运行账本后补证 | 2026-12-13 12:00 |
 | P1 | 全生态统一入口/唯一真源收敛：审计已判 BLOCK，见 DLV-520-20261212-086 | 我 | 等审计拍板收敛顺序后，先消除开工令双入口，再版本化推闸、修稀疏清单与进度 schema | 审计侧拍板后 |
