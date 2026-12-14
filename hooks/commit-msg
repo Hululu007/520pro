@@ -160,10 +160,19 @@ fi
 # 路径全动态：不写死 /home/user/*（那是审计侧环境；本机 hub 在仓的上级目录）。
 DLV_FILES="$(printf '%s\n' "$STAGED_ALL" | grep -E '^docs/交付/DLV-[^/]+\.md$' || true)"
 if [ -n "$DLV_FILES" ]; then
-  HUB_DIR="$(cd "$ROOT/.." && pwd)/delivery-hub"
+  HUB_REAL="$(cd "$ROOT/.." && pwd)/delivery-hub"
+  HUB_MIRROR="$(cd "$ROOT/.." && pwd)/hub-mirror.git"
+  # 读模型优先本地镜像（origin 指向本地 delivery-hub，fetch 20ms）——防 GitHub 抖动把提交链堵死
+  # （实测 delivery-hub 全分支 fetch 被 GitHub 拖 >120s → rc=124）；缺镜像回退 delivery-hub。
+  if [ -d "$HUB_MIRROR" ] && git -C "$HUB_MIRROR" rev-parse --git-dir >/dev/null 2>&1; then
+    HUB_DIR="$HUB_MIRROR"
+    timeout 20 git -C "$HUB_DIR" fetch -q origin --prune 2>/dev/null || true
+  else
+    HUB_DIR="$HUB_REAL"
+  fi
   GATE="$ROOT/protocol/bin/landing_gate.py"
-  [ -f "$GATE" ] && [ -d "$HUB_DIR/.git" ] \
-    || fail "落点闸或 hub 仓缺失（gate=$GATE hub=$HUB_DIR）" "补齐 protocol/bin/landing_gate.py 与同级 delivery-hub 仓"
+  [ -f "$GATE" ] && [ -d "$HUB_DIR" ] \
+    || fail "落点闸或 hub 仓缺失（gate=$GATE hub=$HUB_DIR）" "补齐 protocol/bin/landing_gate.py 与同级 delivery-hub(或 hub-mirror.git)"
   while IFS= read -r one; do
     [ -z "$one" ] && continue
     out="$(timeout 120 python3 "$GATE" --proj 520 --dlv-file "$ROOT/$one" \
