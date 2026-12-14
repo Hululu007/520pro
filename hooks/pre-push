@@ -30,21 +30,9 @@ if [ -f "secret_scan.py" ]; then
   fi
 fi
 
-# >>> CI-003 landing_gate >>>
-# ③ 本仓令道落点闸：只读 HEAD:docs/入单，不 fetch、不依赖外部 hub。
-# commit/instr_sha=PENDING 在推送前如实记 SKIP；一旦写了 sha 就必须可达，否则拒推。
-ROOT="$(git rev-parse --show-toplevel)"
-GATE="$ROOT/protocol/bin/landing_gate.py"
-if [ -f "$GATE" ]; then
-  if ! python3 "$GATE" --local --proj "$PROJ" --landing-repo "$ROOT" --against "$AGAINST"; then
-    echo "✗ 拒推：本仓 DLV 落点闸未通过"
-    exit 2
-  fi
-else
-  echo "✗ 拒推：本仓落点闸缺失 protocol/bin/landing_gate.py"
-  exit 2
-fi
-# <<< CI-003 landing_gate <<<
+# INSTR-089 §四：pre-push 只保留两条（禁非快推 main + 明文凭证扫描）。
+# landing 判定移到「写单前硬调」——commit-msg 里对本次交付单真跑 landing_gate，
+# rc=2 不出单。此处不再重复跑，避免一道闸两处接法口径分叉（M1 一真源）。
 
-echo "✓ pre-push 通过（$PROJ）。令道真源：本仓 docs/入单/"
+echo "✓ pre-push 通过（$PROJ：禁非快进 + 密钥扫描两条）。落点判定在 commit-msg 写单前硬调。"
 exit 0

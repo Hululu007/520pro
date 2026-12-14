@@ -153,5 +153,32 @@ if [ -f "$ROOT/verify/delivery_probe.py" ]; then
   fi
 fi
 
+# ── ⑥ CI-003 写单前落点硬调（INSTR-520-20261214-089 §二2）──────────────
+# 凡本笔含交付单（docs/交付/DLV-*-*.md），提交前真跑 landing_gate --dlv-file：
+# rc=0 才许出单；rc=2 逐条报实际值并拒提交。不 echo、不软提示、不 --no-verify 绕过。
+# --dlv-file 是写单前置专用模式（INBOX 记 LOCAL，其余四项照查，见 gate:99-104）。
+# 路径全动态：不写死 /home/user/*（那是审计侧环境；本机 hub 在仓的上级目录）。
+DLV_FILES="$(printf '%s\n' "$STAGED_ALL" | grep -E '^docs/交付/DLV-[^/]+\.md$' || true)"
+if [ -n "$DLV_FILES" ]; then
+  HUB_DIR="$(cd "$ROOT/.." && pwd)/delivery-hub"
+  GATE="$ROOT/protocol/bin/landing_gate.py"
+  [ -f "$GATE" ] && [ -d "$HUB_DIR/.git" ] \
+    || fail "落点闸或 hub 仓缺失（gate=$GATE hub=$HUB_DIR）" "补齐 protocol/bin/landing_gate.py 与同级 delivery-hub 仓"
+  while IFS= read -r one; do
+    [ -z "$one" ] && continue
+    out="$(timeout 120 python3 "$GATE" --proj 520 --dlv-file "$ROOT/$one" \
+             --hub "$HUB_DIR" --landing-repo "$ROOT" \
+             --check-repo "$ROOT" --check-repo "$HUB_DIR" \
+             --against origin/main 2>&1)"
+    grc=$?
+    printf '%s\n' "$out" | sed 's/^/   /'
+    [ "$grc" -eq 0 ] \
+      || fail "交付单落点闸 rc=$grc，不许出单：$one" "按上面逐条实际值修 commit/instr_sha/落点；rc=0 才能提交"
+  done <<EOF
+$DLV_FILES
+EOF
+  echo "  ✓ 写单前落点硬调通过（${DLV_FILES//$'\n'/ }）"
+fi
+
 echo "✓ commit-msg 通过（Verify / Lesson / Next / Reuse 齐，且 Reuse 与暂存清单一致）"
 exit 0
