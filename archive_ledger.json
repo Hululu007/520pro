@@ -4229,6 +4229,28 @@
    "result": "ok",
    "event_ref": "commit b5ae4d9",
    "note": "自锁闭环+只降接法不降判据+zsh path+清单先入仓；核销 D-0719b73/c1e6df1/6e56cd3/6050ed9/b5ae4d9-F02"
+  },
+  {
+   "ts": "2026-12-13T01:39:45",
+   "round": "archive 520方法论-20261213-hub投递三坑.md @2650a30",
+   "artifact": "520方法论-20261213-hub投递三坑.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "KP1GMhyG0ct0OCwfAt2Ohe",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 2650a30",
+   "note": "hub 投递三坑：rebase不abort/双闸必填并集/欠账两处接法；核销 D-2650a30/2e14abd/6252710-F02"
+  },
+  {
+   "ts": "2026-12-13T01:40:01",
+   "round": "archive 520方法论-20261213-两套交付单格式.md @2650a30",
+   "artifact": "520方法论-20261213-两套交付单格式.md",
+   "target": "🧬 520进化论/01-方法论",
+   "node_id": "HYZUtf1pEmexViyFzus2nS",
+   "idx_row": "",
+   "result": "ok",
+   "event_ref": "commit 2650a30",
+   "note": "两套格式并集+判据不混用；核销 D-b778f8e-F02 D-fac2e7f-F02（b778f8e / fac2e7f）"
   }
  ]
 }
