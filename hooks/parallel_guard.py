@@ -36,7 +36,7 @@ import time
 THRESHOLD = 5            # 连续 5 批单发 → 拦
 TAIL_BYTES = 256 * 1024  # 只读 transcript 尾部这么多字节
 BLOCK_LADDER = 2         # 每被拦一次，阈值降这么多
-MIN_THRESHOLD = 2        # 阈值下限
+MIN_THRESHOLD = 3        # 阈值下限（INSTR-109：2→3，只抬地板；THRESHOLD 5 / BLOCK_LADDER 2 不动）
 STATE_DIR = os.environ.get('PARALLEL_STATE_DIR') or '/root/.codebuddy/hooks'
 CONCURRENCY_SAFE = {'Bash', 'Read', 'Glob', 'Grep', 'WebFetch', 'WebSearch',
                     'TaskGet', 'TaskList'}
@@ -135,6 +135,41 @@ def _is_dependent_chain(recs):
             base = os.path.basename(fp)
             if fp in cmd or (len(base) >= 4 and base in cmd):
                 return True
+        return False
+    except Exception:
+        return False
+
+
+def _is_inline_dependent(cmd):
+    """INSTR-109：一条 Bash 内用 &&/||/;/| 串的多段命令，若**后段引用前段写出的文件**
+    则为合法内联依赖链，不记 solo。关键：只对「后段引用前段产物」生效；互不相关的
+    命令串（如 `ls /a && ls /b`）不算依赖，照旧记 solo——否则等于把闸放空。
+    """
+    try:
+        if not cmd or not isinstance(cmd, str):
+            return False
+        segs = [s.strip() for s in re.split(r'&&|\|\||;|\|', cmd) if s.strip()]
+        if len(segs) < 2:
+            return False
+        written = []
+        for seg in segs:
+            # 后段是否引用了前面任一段写出的路径（> / >> / -o / --output 抓出）
+            for fp in written:
+                base = os.path.basename(fp)
+                if (fp and fp in seg) or (base and len(base) >= 4 and base in seg):
+                    return True
+            # 本段写出的文件加入 written，供后续段引用
+            written += [x.strip().strip('"\'') for x in
+                        re.findall(r'>{1,2}\s*([^\s;|&]+)', seg)]
+            written += [x.strip().strip('"\'') for x in
+                        re.findall(r'(?:-o|--output)[\s=]+([^\s;|&]+)', seg)]
+            # git fetch 的「产物」是远程跟踪 ref（<remote>/…），供后段
+            # reset/rebase/merge 消费——这是合法时序依赖，不是无关联串命令。
+            mf = re.match(r'\s*git\s+fetch\b(.*)', seg)
+            if mf:
+                parts = [x for x in mf.group(1).split() if not x.startswith('-')]
+                remote = parts[0] if parts else 'origin'
+                written.append(remote.rstrip('/') + '/')
         return False
     except Exception:
         return False
@@ -263,8 +298,10 @@ def main():
 
             # 新批且单条：先判依赖豁免，命中则合法串行放行
             if mid and mid != prev_mid and n == 1:
+                _inline_cmd = str((payload.get('tool_input') or {}).get('command') or '')
                 if _is_write_run_chain(_tail_records(tp) if tp else []) or \
-                        _is_dependent_chain(_tail_records(tp) if tp else []):
+                        _is_dependent_chain(_tail_records(tp) if tp else []) or \
+                        _is_inline_dependent(_inline_cmd):   # INSTR-109 内联依赖豁免
                     d['mid'] = mid
                     _save(state, d)
                     return 0
