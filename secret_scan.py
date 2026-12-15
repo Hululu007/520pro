@@ -394,6 +394,12 @@ def main():
         if not p.endswith(SCAN_EXT):
             continue
         rel = os.path.relpath(p, root).replace('\\', '/')
+        # ★ INSTR-520-20261215-108 §108-2：docs/入单/ 是收单口——存的是寄件人
+        #   原文。要求收件人改寄件人的信 = 破坏令的真实性（108 §1 P2 审计侧担责）。
+        #   新投令的个人绝对路径由审计侧 instr_lint ⑦ 在源头拦（108 §5）。
+        #   这里只收窄扫描范围，判定内核（WARN/FAIL 语义）一字未动。
+        if rel == 'docs/入单' or rel.startswith('docs/入单/'):
+            continue
         try:
             lines = open(p, encoding='utf-8', errors='ignore').read().splitlines()
         except Exception:

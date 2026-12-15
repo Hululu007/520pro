@@ -87,12 +87,14 @@ if [ -n "$DLV_STAGED" ]; then
   fi
 fi
 
-echo "[pre-commit] ④ 仓库级自检（--repo-only：不依赖安装副本）"
-if ! bash verify.sh --repo-only --target "$ROOT" >>"$LOG" 2>&1; then
-  echo "✗ 提交被拒：仓库级自检未通过"
-  grep -E '  ✗' "$LOG" | head -8 | sed 's/^/   /'
+echo "[pre-commit] ④ 仓库级自检（基线对比：既存红打印不阻断，只拦新增红 · INSTR-108 108-1）"
+# ★ 2026-12-15 108-1：由「全绿才过」改「不新增红才过」。判定内核在 verify.sh 一字未动；
+#   本层只做红项指纹对比（verify/precommit_baseline.py）。既存红（37 WARN + 欠账 + 既有 test 红）
+#   照打印照计数但不阻断；基线外新增红 → rc=2 阻断。基线缺失=fail-closed 拒绝。
+if ! python3 "$ROOT/verify/precommit_baseline.py" --target "$ROOT" --check 2>&1 | tee -a "$LOG"; then
+  echo "✗ 提交被拒：基线之外出现新增红项（或基线缺失）"
   echo "   完整日志：$LOG"
-  echo "   处置：逐条修红项；不许 --no-verify 硬提交（那等于把闸拆了）"
+  echo "   处置：新增红逐条修；既存红不动。不许 --no-verify 硬提交（那等于把闸拆了）"
   exit 1
 fi
 

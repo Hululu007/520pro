@@ -152,9 +152,31 @@ if [ -f "$TARGET/MANIFEST.json" ] && [ -f "$TARGET/verify.sh" ]; then
   echo "副本：HEAD=${_head:-无 git}  工作区=${_nfiles} 文件  git 索引=${_nidx}"
   _min=200; _basis="无 git 时硬下限 200"
   if [ "${_nidx:-0}" -gt 0 ]; then
-    _idx_min=$(( _nidx * 85 / 100 ))
-    if [ "$_idx_min" -gt "$_min" ]; then _min=$_idx_min; fi
-    _basis="git 索引 ${_nidx} 的 85%"
+    # [106] shape 分支下限（不改判定内核）：lite=应检出跟踪数×95%，full 保持索引 85%。
+    #   应检出数取 git ls-files -v 的 ^H（skip-worktree 不算），不用磁盘实际文件数，
+    #   避免"用当前检出数证明当前检出完整"的循环论证；shape 由 sparse-checkout 行数
+    #   对 MANIFEST.sync_shape 两档长度判定，判不出或取不到→回退原口径（B-02 无法判定）。
+    _sc=$(wc -l < "$TARGET/.git/info/sparse-checkout" 2>/dev/null | tr -d ' ')
+    _shape=$(python3 - "$TARGET" "${_sc:-0}" <<'PY'
+import json,sys
+try:
+    s=json.load(open(sys.argv[1]+'/MANIFEST.json',encoding='utf-8')).get('sync_shape') or {}
+    n=int(sys.argv[2])
+    print('lite' if n==len(s.get('lite') or []) else ('full' if n==len(s.get('full') or []) else ''))
+except Exception:
+    print('')
+PY
+)
+    _ntracked=$(git -c core.quotepath=false -C "$TARGET" ls-files -v 2>/dev/null | grep -c '^H ' || true)
+    if [ "$_shape" = "lite" ] && [ "${_ntracked:-0}" -gt 0 ]; then
+      _lite_min=$(( _ntracked * 95 / 100 ))
+      if [ "$_lite_min" -gt "$_min" ]; then _min=$_lite_min; fi
+      _basis="lite 应检出 ${_ntracked} 的 95%（shape 分支）"
+    else
+      _idx_min=$(( _nidx * 85 / 100 ))
+      if [ "$_idx_min" -gt "$_min" ]; then _min=$_idx_min; fi
+      _basis="git 索引 ${_nidx} 的 85%"
+    fi
   fi
   if [ "$_nfiles" -lt "$_min" ]; then
     no "工作副本不完整：${_nfiles} 个文件 < 下限 ${_min}（${_basis}）——后续判据不可信，先重新检出"
